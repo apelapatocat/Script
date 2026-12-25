@@ -1,143 +1,197 @@
 {
-    "Legend": {
-        "Added": "[+]",
-        "Removed": "[-]",
-        "Improved": "[/]"
+  "Legend": {
+    "Added": "[+]",
+    "Removed": "[-]",
+    "Improved": "[/]"
+  },
+  "Colors": {
+    "Added": "#55DD88",
+    "Removed": "#FF5555",
+    "Improved": "#FFD166"
+  },
+  "Updates": [
+    {
+      "Version": "1.2.5",
+      "Title": "Christmas Update",
+      "TitleColor": "#FF6B6B",
+      "Changes": [
+        "[+] Added the Christmas tab for the Christmas 2026 event.",
+        "[+] Added Auto Break Gifts and Defeat Gift Monsters.",
+        "[+] Added Auto Chimney Deliveries, including room objectives, dialogue, fights and minigames.",
+        "[+] Added Auto Trade Stockings at Santa Claus when deliveries run out.",
+        "[+] Added Auto Collect Presents for the hourly present drop, with an Open or Store choice.",
+        "[+] Added Auto Krampus Event and Auto Summon Krampus.",
+        "[+] Added Auto Roll Festive Gacha (level 50+) with an optional Silver Keys toggle.",
+        "[/] Lowered travel speed slightly.",
+        "[-] Locked the Halloween event features now that the event has ended."
+      ]
     },
-    "Colors": {
-        "Added": "#55DD88",
-        "Removed": "#FF5555",
-        "Improved": "#FFD166"
+    {
+      "Version": "1.2.0",
+      "Title": "Major Automation, Dungeon, Halloween & Utility Updates",
+      "TitleColor": "#7DD3FC",
+      "Changes": [
+        "[+] Added a dedicated Full Moon tab with Auto Join Full Moon and a manual moon-phase status check.",
+        "[+] Added public-server searching for Full Moon servers, with a safety cooldown. Searching stops automatically when the Full Moon phase is found.",
+        "[+] Added Automatic Skill Filters to exclude individual tool abilities from automatic casting.",
+        "[+] Added per-tool, per-key exclusions for Fruit, Melee, Sword and Gun abilities, including transformation moves such as Fruit [F].",
+        "[+] Added local MP3 support using direct HTTPS MP3 links, with file validation, saved-track listing and playback through getcustomasset.",
+        "[+] Added anime interface themes, character backgrounds and selectable music presets to the appearance and music settings.",
+        "[+] Added automatic inventory checks for the 5,000 Candy limit.",
+        "[+] Added automatic return to Café when Candy is maxed and no other movement task is active.",
+        "[+] Added automatic Race V3 activation for Dungeons.",
+        "[+] Added automatic Race V4 transformation for Dungeons.",
+        "[+] Added Gacha Roll webhook notifications with fruit identification.",
+        "[+] Added Player Joined webhook notifications.",
+        "[+] Added Player Left webhook notifications.",
+        "[+] Added automatic character reset when a boat is destroyed, sunk or removed during Sea Events.",
+        "[+] Added boss streaming requests with retry cooldowns for unloaded enemies.",
+        "[+] Added persistent server-hop cooldown protection.",
+        "[+] Added protection against overlapping server-hop requests.",
+        "[+] Added failed-teleport recovery handling.",
+        "[+] Added Reset Current Config with confirmation and backup support.",
+        "[-] Removed the Bypass Get Quest option and its legacy saved setting. Normal quest acceptance is used.",
+        "[-] Removed the duplicate Second Sea quest button.",
+        "[/] Improved Dungeon Auto Pick Card.",
+        "[/] Fixed Elite Hunter getting stuck.",
+        "[/] Improved Werewolf Fight automation.",
+        "[/] Improved Halloween Pumpkin farming.",
+        "[/] Fixed Auto V4 and Trial PvP detection.",
+        "[/] Improved Auto Fishing and fishing-rod casting.",
+        "[/] Fixed Auto Farm quest detection.",
+        "[/] Improved Auto Team Join.",
+        "[/] Improved Server Hop error handling.",
+        "[/] Fixed duplicate fruit webhook notifications.",
+        "[/] Improved Auto Observation Training.",
+        "[/] Improved Elite Hunter detection for distant enemies.",
+        "[/] Improved Auto Boss detection for unloaded enemies.",
+        "[/] Improved automation priority handling and reduced unnecessary boss scanning.",
+        "[/] Improved Auto Find Fruit detection, including detection of server-spawned fruits.",
+        "[/] Set Find Fruit to the highest normal farming priority.",
+        "[/] Fixed Find Fruit interrupting active raids.",
+        "[/] Fixed Auto Pumpkin taking priority over Find Fruit.",
+        "[/] Improved fruit-name identification using available attributes and ItemId.",
+        "[/] Fixed fruit discovery webhooks displaying only 'Fruit Found' when a fruit name is available.",
+        "[/] Fixed Auto Cyborg getting stuck after obtaining Fist of Darkness.",
+        "[/] Fixed Auto Hunt Dragon.",
+        "[/] Improved Fist of Darkness offering detection.",
+        "[/] Fixed Microchip purchase progression and improved Microchip purchasing and inventory detection.",
+        "[/] Fixed Law Raid summon-button detection.",
+        "[/] Improved Order spawn detection and raid progression.",
+        "[/] Fixed the boat-destruction recovery issue and improved recovery by detecting destroyed, sunk and removed boats and handling stuck boat seats.",
+        "[/] Improved Auto Second Sea settings integration.",
+        "[/] Fixed the infinite server-hopping loop.",
+        "[/] Improved automatic memory cleanup.",
+        "[/] Added stale ESP object cleanup and expired webhook-cache cleanup.",
+        "[/] Improved shared automatic skill selection so excluded abilities are skipped by the skill engine, including Sea Beast and Auto Mastery routines.",
+        "[/] Improved the music player with local MP3 storage in H4xScripts/Music while retaining Roblox audio ID playback, volume and loop controls.",
+        "[/] Improved configuration migration to H4xScripts/BloxFruitV2, including migration from the previous configuration folder.",
+        "[/] Improved Reset Current Config so named presets are preserved when the current config is reset."
+      ]
     },
-    "Updates": [
-        {
-            "Version": "2.4.0",
-            "Title": "Ultimate Script Suite & Engine Overhaul",
-            "TitleColor": "#DB9CFF",
-            "Changes": [
-                "[+] Added full multi-executor support for mobile and PC platforms.",
-                "[+] Added real-time script status checker and automatic execution retry.",
-                "[+] Added Lunor V3 dedicated tab and SpeedXhub premium auto-loader.",
-                "[+] Added H4xscripts advanced toggle panel with custom keybind support.",
-                "[+] Added built-in script dumper, inspector, and cloud sync for saved setups.",
-                "[-] Removed obsolete injection hooks and legacy UI event listeners.",
-                "[-] Removed high-memory logging system to prevent client frame drops.",
-                "[/] Improved overall bytecode execution speeds and UI responsiveness on mobile screens.",
-                "[/] Improved anti-cheat bypass reliability and universal auto-detect routines."
-            ]
-        },
-        {
-            "Version": "2.3.2",
-            "Title": "Security & Hotfix Patch",
-            "TitleColor": "#DB9CFF",
-            "Changes": [
-                "[+] Added fail-safe fallback scripts and silent error logging.",
-                "[-] Removed vulnerable global call tables.",
-                "[/] Improved execution latency and memory allocation efficiency."
-            ]
-        },
-        {
-            "Version": "2.3.0",
-            "Title": "UI Redesign & Search System",
-            "TitleColor": "#DB9CFF",
-            "Changes": [
-                "[+] Added instant global search bar and favorite scripts list.",
-                "[+] Added animated UI themes including RGB, Cyberpunk, and Dark Mode.",
-                "[+] Added script usage stats counter and notification popups.",
-                "[-] Removed old static tab interface and hardcoded script lists.",
-                "[/] Improved menu navigation speed and script categorization layout."
-            ]
-        },
-        {
-            "Version": "2.2.1",
-            "Title": "Compatibility Update",
-            "TitleColor": "#DB9CFF",
-            "Changes": [
-                "[+] Added support for 64-bit clients and updated execution handlers.",
-                "[-] Removed legacy 32-bit execution modules.",
-                "[/] Improved auto-update check routine on launch."
-            ]
-        },
-        {
-            "Version": "2.2.0",
-            "Title": "Execution Speed & Hub Expansion",
-            "TitleColor": "#DB9CFF",
-            "Changes": [
-                "[+] Added H4xscripts V2 integration and auto-reconnect on disconnect.",
-                "[+] Added universal game auto-detect feature.",
-                "[-] Removed outdated bypass hooks.",
-                "[/] Improved script injection speeds by 50%."
-            ]
-        },
-        {
-            "Version": "2.1.0",
-            "Title": "Customization & Performance",
-            "TitleColor": "#DB9CFF",
-            "Changes": [
-                "[+] Added keybind configuration for script menus and FPS booster toggles.",
-                "[+] Added Anti-AFK engine v2 and light remover tools.",
-                "[-] Removed redundant UI frame buffers.",
-                "[/] Improved load time across all supported games."
-            ]
-        },
-        {
-            "Version": "2.0.0",
-            "Title": "Major Framework Rewrite",
-            "TitleColor": "#DB9CFF",
-            "Changes": [
-                "[+] Added completely revamped UI design with Universal Script Hub backend.",
-                "[+] Added initial support for SpeedXhub and Lunor.",
-                "[-] Removed legacy v1 GUI engine and slow web request handlers.",
-                "[/] Improved script stability and crash prevention."
-            ]
-        },
-        {
-            "Version": "1.4.0",
-            "Title": "Hub Integrations",
-            "TitleColor": "#DB9CFF",
-            "Changes": [
-                "[+] Added dynamic script fetcher and automatic script updating system.",
-                "[-] Removed hardcoded script links.",
-                "[/] Improved mobile touch controls and button padding."
-            ]
-        },
-        {
-            "Version": "1.3.0",
-            "Title": "Feature Update",
-            "TitleColor": "#DB9CFF",
-            "Changes": [
-                "[+] Added executor detection system and update notification popups.",
-                "[-] Removed broken bypass modules.",
-                "[/] Improved overall interface alignment and scale ratios."
-            ]
-        },
-        {
-            "Version": "1.2.0",
-            "Title": "Performance Patch",
-            "TitleColor": "#DB9CFF",
-            "Changes": [
-                "[+] Added lightweight script loader.",
-                "[-] Removed heavy UI background blur effects.",
-                "[/] Improved response time on execution."
-            ]
-        },
-        {
-            "Version": "1.1.0",
-            "Title": "First Feature Patch",
-            "TitleColor": "#DB9CFF",
-            "Changes": [
-                "[+] Added keyless script collection and copy script link button.",
-                "[-] Removed broken GUI elements.",
-                "[/] Improved script stability."
-            ]
-        },
-        {
-            "Version": "1.0.0",
-            "Title": "Initial Release",
-            "TitleColor": "#DB9CFF",
-            "Changes": [
-                "[+] Added initial script hub release with basic UI framework."
-            ]
-        }
-    ]
+    {
+      "Version": "1.1.0",
+      "Title": "Automation & Halloween Fixes",
+      "TitleColor": "#7DD3FC",
+      "Changes": [
+        "[+] Added V4 trial controls, teleport selection and automatic gear choices.",
+        "[/] Fixed V4 trial targeting and gear purchases.",
+        "[+] Added searchable Halloween event selection.",
+        "[+] Added Collect Dropped Rewards toggle.",
+        "[+] Added automatic chain breaking during Hellfire boss fights.",
+        "[/] Faster automatic chain breaking.",
+        "[/] Fixed movement after raids and recovery when returning fails.",
+        "[/] Fixed Anti AFK input and retries.",
+        "[/] Fixed returning to used Halloween doors.",
+        "[+] Added Halloween bug reports and recovery notifications.",
+        "[/] Fixed walking inside houses instead of knocking on Halloween doors.",
+        "[/] Fixed Tarot cards not working.",
+        "[/] Fixed Auto Werewolf not attacking.",
+        "[/] Fixed Halloween events stopping and returning to farming.",
+        "[/] Fixed fruit roll and Spooky Gacha results not closing.",
+        "[/] Fixed fruit storage retries; each fruit gets up to five attempts.",
+        "[/] Fixed Auto Factory attacking the wrong position.",
+        "[/] Fixed Auto Pirate Raid not detecting raids from other islands.",
+        "[/] Fixed fighting style re-equipping and farming missing Beli / Fragments.",
+        "[/] Fixed server ID validation and Join Server error messages.",
+        "[/] Updates can now be collapsed and start closed.",
+        "[/] The script now waits for loading, then ten seconds, if started before the game loads."
+      ]
+    },
+    {
+      "Version": "1.0.9",
+      "Title": "Fixes, Features & Performance",
+      "TitleColor": "#7DD3FC",
+      "Changes": [
+        "[+] Added CFrame-based Custom Walk Speed.",
+        "[+] Added Allow Automatic Server Hops toggle.",
+        "[+] Added improved Sea Event target selection.",
+        "[/] Fixed Sea Events Lua syntax error.",
+        "[/] Fixed unwanted automatic server hopping.",
+        "[/] Improved Auto Fishing casting and recovery.",
+        "[/] Improved Dragon Breath purchase handling.",
+        "[/] Improved Prehistoric Event activation.",
+        "[/] Improved Draco V4 upgrade checks.",
+        "[/] Improved Anti AFK error handling.",
+        "[/] Restored automatic Spooky Gacha result closing.",
+        "[/] Improved CFrame movement collision and respawn handling.",
+        "[/] Improved overall stability and optimizations."
+      ]
+    },
+    {
+      "Version": "1.0.8",
+      "Title": "Fixes, Features & Performance",
+      "TitleColor": "#7DD3FC",
+      "Changes": [
+        "[+] Added Find Selected Fruit.",
+        "[/] Fixed Elite Boss stopping other features.",
+        "[/] Fixed Sea 2 Team raid.",
+        "[/] Fixed Auto Detective last question not working.",
+        "[/] Improved Auto Event speed drastically.",
+        "[/] Improved Card Choosing memory minigame speed.",
+        "[/] Fixed Auto Farm Skyland bug.",
+        "[/] Fixed wrong name for Great Pumpkin.",
+        "[/] Improved optimizations."
+      ]
+    },
+    {
+      "Version": "1.0.6",
+      "Title": "Halloween Fixes",
+      "TitleColor": "#FF9A45",
+      "Changes": [
+        "[/] Fixed wheel pushing.",
+        "[/] Fixed pumpkins interrupting Trick or Treat.",
+        "[/] Faster event dialogues.",
+        "[/] Improved card matching.",
+        "[/] Fixed door-enemy targeting.",
+        "[/] Prevented targeting normal Snowmen."
+      ]
+    },
+    {
+      "Version": "1.0.5",
+      "Title": "Halloween Automation & Performance",
+      "TitleColor": "#FF9A45",
+      "Changes": [
+        "[+] Auto Roll Gacha: Spooky Gacha .",
+        "[+] Auto Trick or Treat: door interactions, event choices, memory minigames, portal encounters, and event combat.",
+        "[+] Auto Handle Event and automatic collection of dropped Halloween candy, including proximity-prompt pickups.",
+        "[+] Auto Break Pumpkin, Auto Kill Jack o' Lantern, and Auto Kill Dapper Jack.",
+        "[+] Auto Summon Dapper Jack with material and ritual-availability checks.",
+        "[/] Fixed one attackign snowman in sea1.",
+        "[/] Fixed one major source of lag.",
+        "[/] Improved Halloween enemy detection, positioning above enemies, and attacks against valid target groups.",
+        "[/] Fixed Auto Break Pumpkin competing with Trick or Treat; pumpkin farming pauses during active events.",
+        "[/] Fixed Dapper Jack summoning moving to the NPC without enough materials.",
+        "[/] Improved Halloween candy pickup handling and event coordination."
+      ]
+    },
+    {
+      "Version": "1.0.0",
+      "Title": "The Beginning",
+      "TitleColor": "#DB9CFF",
+      "Changes": [
+        "[+] Added Nothing Yet"
+      ]
+    }
+  ]
 }

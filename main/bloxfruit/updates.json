@@ -15,13 +15,14 @@
       "Title": "Christmas Update",
       "TitleColor": "#FF6B6B",
       "Changes": [
-        "[+] Added the Christmas tab for the Christmas 2026 event.",
+        "[+] Added the Christmas tab.",
         "[+] Added Auto Break Gifts and Defeat Gift Monsters.",
-        "[+] Added Auto Chimney Deliveries, including room objectives, dialogue, fights and minigames.",
-        "[+] Added Auto Trade Stockings at Santa Claus when deliveries run out.",
-        "[+] Added Auto Collect Presents for the hourly present drop, with an Open or Store choice.",
+        "[+] Added Auto Chimney Deliveries.",
+        "[+] Added Auto Trade Stockings.",
+        "[+] Added Auto Collect Presents.",
+        "[+] Added Auto Store Gifts.",
         "[+] Added Auto Krampus Event and Auto Summon Krampus.",
-        "[+] Added Auto Roll Festive Gacha (level 50+) with an optional Silver Keys toggle."
+        "[+] Added Auto Roll Festive Gacha."
       ]
     },
     {

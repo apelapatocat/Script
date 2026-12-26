@@ -12,18 +12,27 @@
   "Updates": [
     {
       "Version": "1.2.6",
-      "Title": "Bug Fixes",
+      "Title": "Bug Fixes after christmas update",
       "TitleColor": "#7DD3FC",
       "Changes": [
         "[+] Added Auto Awaken.",
         "[+] Auto Raid sets spawn at the castle.",
         "[+] Uses Home to return to the castle.",
+        "[+] Walk on Water and Auto Buso on by default.",
+        "[/] Fixed Walk on Water.",
         "[/] Fixed flying up and down.",
         "[/] Fixed empty tabs with 503 error.",
         "[/] Fixed Auto Raid.",
         "[/] Fixed boat driving.",
         "[/] Fixed Festive Gacha.",
         "[/] Fixed present collecting.",
+        "[/] Fixed chimney deliveries getting stuck.",
+        "[/] Fixed an Auto Farm crash.",
+        "[/] Fixed getting pulled out of houses.",
+        "[/] Improved sitting in boats and seats.",
+        "[/] Improved Auto Break Gifts and Auto Store Gifts.",
+        "[/] Improved Krampus portal entry.",
+        "[/] Lower memory use.",
         "[-] Removed buying chips with Beli.",
         "[-] Removed Halloween."
       ]

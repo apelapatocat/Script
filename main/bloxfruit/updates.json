@@ -11,6 +11,24 @@
   },
   "Updates": [
     {
+      "Version": "1.2.6",
+      "Title": "Bug Fixes",
+      "TitleColor": "#7DD3FC",
+      "Changes": [
+        "[+] Added Auto Awaken.",
+        "[+] Auto Raid sets spawn at the castle.",
+        "[+] Uses Home to return to the castle.",
+        "[/] Fixed flying up and down.",
+        "[/] Fixed empty tabs with 503 error.",
+        "[/] Fixed Auto Raid.",
+        "[/] Fixed boat driving.",
+        "[/] Fixed Festive Gacha.",
+        "[/] Fixed present collecting.",
+        "[-] Removed buying chips with Beli.",
+        "[-] Removed Halloween."
+      ]
+    },
+    {
       "Version": "1.2.5",
       "Title": "Christmas Update",
       "TitleColor": "#FF6B6B",
@@ -49,8 +67,6 @@
         "[+] Added protection against overlapping server-hop requests.",
         "[+] Added failed-teleport recovery handling.",
         "[+] Added Reset Current Config with confirmation and backup support.",
-        "[-] Removed the Bypass Get Quest option and its legacy saved setting. Normal quest acceptance is used.",
-        "[-] Removed the duplicate Second Sea quest button.",
         "[/] Improved Dungeon Auto Pick Card.",
         "[/] Fixed Elite Hunter getting stuck.",
         "[/] Improved Werewolf Fight automation.",
@@ -85,7 +101,9 @@
         "[/] Improved shared automatic skill selection so excluded abilities are skipped by the skill engine, including Sea Beast and Auto Mastery routines.",
         "[/] Improved the music player with local MP3 storage in H4xScripts/Music while retaining Roblox audio ID playback, volume and loop controls.",
         "[/] Improved configuration migration to H4xScripts/BloxFruitV2, including migration from the previous configuration folder.",
-        "[/] Improved Reset Current Config so named presets are preserved when the current config is reset."
+        "[/] Improved Reset Current Config so named presets are preserved when the current config is reset.",
+        "[-] Removed the Bypass Get Quest option and its legacy saved setting. Normal quest acceptance is used.",
+        "[-] Removed the duplicate Second Sea quest button."
       ]
     },
     {
@@ -94,15 +112,15 @@
       "TitleColor": "#7DD3FC",
       "Changes": [
         "[+] Added V4 trial controls, teleport selection and automatic gear choices.",
-        "[/] Fixed V4 trial targeting and gear purchases.",
         "[+] Added searchable Halloween event selection.",
         "[+] Added Collect Dropped Rewards toggle.",
         "[+] Added automatic chain breaking during Hellfire boss fights.",
+        "[+] Added Halloween bug reports and recovery notifications.",
+        "[/] Fixed V4 trial targeting and gear purchases.",
         "[/] Faster automatic chain breaking.",
         "[/] Fixed movement after raids and recovery when returning fails.",
         "[/] Fixed Anti AFK input and retries.",
         "[/] Fixed returning to used Halloween doors.",
-        "[+] Added Halloween bug reports and recovery notifications.",
         "[/] Fixed walking inside houses instead of knocking on Halloween doors.",
         "[/] Fixed Tarot cards not working.",
         "[/] Fixed Auto Werewolf not attacking.",

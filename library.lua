@@ -26146,18 +26146,56 @@ return {
 
 
 
+
+
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
+local Storage = __DARKLUA_BUNDLE_MODULES.load('i')
 
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 
-local PULSE_EVERY = 60
+local DEFAULT_INTERVAL = 60
+local SAVE_EVERY = 5
 
 local AntiAfk = {}
 
-function AntiAfk.new()
+function AntiAfk.new(interval, path)
+    
+    local every = math.clamp(tonumber(interval) or DEFAULT_INTERVAL, 5, 1140)
     local idled, timer
     local self = { Enabled = false, Pulses = 0, LastPulse = nil, Since = nil, OnPulse = nil }
+
+    
+    local function read()
+        local data = path and Storage.ReadJSON(path) or nil
+        return data and tonumber(data.Seconds) or 0, data and tonumber(data.Pulses) or 0
+    end
+    local savedSeconds, savedPulses = read()
+    local seconds, pulses, mark = 0, 0, nil
+
+    local function count()
+        if not mark then return end
+        local now = os.clock()
+        seconds += now - mark
+        mark = now
+    end
+
+    
+    local function store()
+        count()
+        if not path or (seconds == 0 and pulses == 0) then return end
+        local oldSeconds, oldPulses = read()
+        local newSeconds, newPulses = oldSeconds + seconds, oldPulses + pulses
+        if Storage.WriteJSON(path, { Seconds = newSeconds, Pulses = newPulses }) == false then return end
+        savedSeconds, savedPulses = newSeconds, newPulses
+        seconds, pulses = 0, 0
+    end
+
+    
+    function self:Total()
+        count()
+        return savedSeconds + seconds, savedPulses + pulses
+    end
 
     local function pulse()
         local ok = pcall(function()
@@ -26168,6 +26206,7 @@ function AntiAfk.new()
         if not ok then return end
         self.LastPulse = os.clock()
         self.Pulses += 1
+        pulses += 1
         if self.OnPulse then Creator.SafeCallback(self.OnPulse) end
     end
 
@@ -26182,6 +26221,8 @@ function AntiAfk.new()
         local started = enabled and not self.Enabled
         self.Enabled = enabled
         if not enabled then
+            store()
+            mark = nil
             self.Since = nil
         end
         if idled and (started or not enabled) then
@@ -26191,17 +26232,24 @@ function AntiAfk.new()
         end
         if not started then return end
         self.Since = os.clock()
+        mark = self.Since
         self.LastPulse = nil
         idled = Creator.AddSignal(game:GetService("Players").LocalPlayer.Idled, function()
             if not self.LastPulse or os.clock() - self.LastPulse > 5 then pulse() end
         end)
-        local waited = 0
+        local waited, unsaved = 0, 0
         timer = Creator.AddSignal(RunService.Heartbeat, function(dt)
             waited += dt
             if waited < 1 then return end
+            unsaved += waited
             waited = 0
-            local due = not self.LastPulse or os.clock() - self.LastPulse >= PULSE_EVERY
+            count()
+            local due = not self.LastPulse or os.clock() - self.LastPulse >= every
             if due and not holding() then pulse() end
+            if unsaved >= SAVE_EVERY then
+                unsaved = 0
+                store()
+            end
         end)
     end
 
@@ -26591,11 +26639,12 @@ return function(Window, antiAfk)
         })
     end
     local pulses = row("Pulse", 0)
-    local away = row("AFK for", 20)
+    local away = row("Total AFK", 20)
 
     local function refresh()
-        pulses.Text = tostring(antiAfk.Pulses)
-        away.Text = clock(antiAfk.Since and os.clock() - antiAfk.Since or 0)
+        local seconds, sent = antiAfk:Total()
+        pulses.Text = string.format("%.0f", sent)
+        away.Text = clock(seconds)
     end
 
     
@@ -26628,6 +26677,11 @@ local Storage = __DARKLUA_BUNDLE_MODULES.load('i')
 local AntiAfk = __DARKLUA_BUNDLE_MODULES.load('t')
 local Preferences = {}
 
+
+function Preferences.Included(value)
+    return value == true or (type(value) == "table" and value.Enabled ~= false)
+end
+
 local function keyboardKey(value)
     if typeof(value) == "EnumItem" then
         if value.EnumType ~= Enum.KeyCode then return nil end
@@ -26639,13 +26693,13 @@ local function keyboardKey(value)
 end
 
 function Preferences.Load(config, library, path)
+    local antiAfk = type(config.AntiAfk) == "table" and config.AntiAfk or {}
     local state = {
         Theme = library.Themes[config.Theme] and config.Theme or "H4x Midnight",
         Scale = 100,
         Sections = {},
         Transparent = config.Transparent,
         Notifications = true,
-        AntiAfk = config.AntiAfk == true,
         NotificationSounds = config.NotificationSound ~= false
             and not (type(config.NotificationSound) == "table" and config.NotificationSound.Enabled == false),
         ToggleKey = (keyboardKey(config.ToggleKey) or Enum.KeyCode.RightShift).Name,
@@ -26671,6 +26725,10 @@ function Preferences.Load(config, library, path)
         if type(saved.NotificationSounds) == "boolean" then state.NotificationSounds = saved.NotificationSounds end
         local key = keyboardKey(saved.ToggleKey)
         if key then state.ToggleKey = key.Name end
+    end
+    
+    if state.AntiAfk == nil and Preferences.Included(config.AntiAfk) then
+        state.AntiAfk = antiAfk.Default ~= false
     end
     config.Theme = state.Theme
     config.Transparent = state.Transparent
@@ -26720,10 +26778,12 @@ function Preferences.Attach(window, library, config, state, hadSaved, path)
     function window:SetTheme(name)
         return library:SetTheme(name)
     end
-    local antiAfk = AntiAfk.new()
+    local options = type(config.AntiAfk) == "table" and config.AntiAfk or {}
     
-    local included = config.AntiAfk == true
-    antiAfk:Set(included and state.AntiAfk)
+    local antiAfk = AntiAfk.new(options.Interval, config.SaveSettings and window.Folder .. "/antiafk.json" or nil)
+    
+    local included = Preferences.Included(config.AntiAfk)
+    antiAfk:Set(included and state.AntiAfk == true)
     window.AntiAfk = antiAfk
     local afkPanel
     function window:ShowAntiAfk()
@@ -26760,7 +26820,7 @@ function Preferences.Attach(window, library, config, state, hadSaved, path)
         end
     end
     
-    if included and state.AntiAfk then
+    if included and state.AntiAfk and options.ShowWindow ~= false then
         task.spawn(function()
             task.wait(1)
             while window.Intro and window.Intro.Running do task.wait(0.2) end
@@ -26841,6 +26901,10 @@ return function(options)
         SaveSettings = true,
         Intro = true,
         Tags = true,
+        
+        ScriptHub = true,
+        MusicPlayer = true,
+        AntiAfk = true,
     }
     for key, value in pairs(defaults) do
         if config[key] == nil then config[key] = value end
@@ -39734,6 +39798,7 @@ end function __DARKLUA_BUNDLE_MODULES.az()
 
 
 
+
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local New = Creator.New
 local Tween = Creator.Tween
@@ -39741,7 +39806,6 @@ local Tween = Creator.Tween
 local HttpService = game:GetService("HttpService")
 
 local SCRIPTS_URL = "https://api.h4xscripts.xyz/status/allscripts"
-local REFRESH_AFTER = 60
 local MAX_IMAGE = 4 * 1024 * 1024
 local WHITE = Color3.new(1, 1, 1)
 local GREEN, AMBER, GREY = Color3.fromHex("#4ADE80"), Color3.fromHex("#FBBF24"), Color3.fromHex("#A1A1AA")
@@ -39756,8 +39820,6 @@ local BAR_WIDTH = 3
 local BAR_INSET = math.floor((MARGIN - BAR_WIDTH) / 2)
 local CARD_WIDTH = math.floor((BOX_WIDTH - 16 - 2 * MARGIN - 2 * CARD_GAP) / 3)
 local CARD_HEIGHT = math.floor((CARD_WIDTH - 12) * 9 / 16) + CARD_DETAILS
-
-local MAX_ROWS = 2
 
 local function text(value, size, weight, properties)
     properties = properties or {}
@@ -39840,7 +39902,17 @@ end
 
 
 local function playingNow(item)
-    return item.Id ~= nil and (item.Id == string.format("%.0f", game.PlaceId) or item.Id == string.format("%.0f", game.GameId))
+    local id = tostring(item.Id or item.PlaceId or "")
+    return id == string.format("%.0f", game.PlaceId) or id == string.format("%.0f", game.GameId)
+end
+
+
+local function hash(value)
+    local total = 5381
+    for index = 1, #value do
+        total = (total * 33 + value:byte(index)) % 4294967296
+    end
+    return string.format("%.0f", total)
 end
 
 
@@ -39891,7 +39963,10 @@ return function(Window, config)
     local ScriptHub = { Opened = false, Items = {} }
     local cards = {}
     local generation = 0
-    local url = config.Url or (config.Items == nil and SCRIPTS_URL or nil)
+    local url = config.Items == nil and (config.Url or SCRIPTS_URL) or nil
+    local refreshAfter = math.max(0, tonumber(config.Refresh) or 60)
+    
+    local maxRows = math.clamp(math.floor(tonumber(config.Rows) or 2), 1, 3)
     local cache = Window.Folder .. "/Cache"
 
     
@@ -39931,7 +40006,7 @@ return function(Window, config)
         BackgroundTransparency = 1,
         Parent = page,
     })
-    text(config.Title or "Our scripts", 18, Enum.FontWeight.SemiBold, {
+    text(config.Title or "H4xScripts", 18, Enum.FontWeight.SemiBold, {
         Size = UDim2.new(1, -80, 0, 20),
         Position = UDim2.fromOffset(18, 10),
         Parent = header,
@@ -39996,13 +40071,13 @@ return function(Window, config)
     })
 
     
-    local function tag(parent, name, value, colour, right)
+    local function tag(parent, name, value, colour, right, bottom)
         return New("Frame", {
             Name = name,
             Size = UDim2.fromOffset(0, 17),
             AutomaticSize = Enum.AutomaticSize.X,
-            AnchorPoint = Vector2.new(right and 1 or 0, 0),
-            Position = UDim2.new(right and 1 or 0, right and -5 or 5, 0, 5),
+            AnchorPoint = Vector2.new(right and 1 or 0, bottom and 1 or 0),
+            Position = UDim2.new(right and 1 or 0, right and -5 or 5, bottom and 1 or 0, bottom and -5 or 5),
             BackgroundColor3 = Color3.new(0, 0, 0),
             BackgroundTransparency = 0.25,
             BorderSizePixel = 0,
@@ -40076,10 +40151,13 @@ return function(Window, config)
 
         local status, statusColour = statusOf(item.Status)
         
-        if status and item.Url then
+        local onPicture = status ~= nil and item.Url ~= nil
+        if onPicture then
             tag(thumb, "Status", status, statusColour)
-        elseif item.Key ~= nil then
-            tag(thumb, "KeyTag", item.Key and "Key" or "No key", item.Key and AMBER or GREEN)
+        end
+        
+        if item.Key ~= nil then
+            tag(thumb, "KeyTag", item.Key and "Key" or "No key", item.Key and AMBER or GREEN, false, onPicture)
         end
         if playingNow(item) then
             tag(thumb, "Here", "This game", WHITE, true)
@@ -40179,8 +40257,7 @@ return function(Window, config)
     
     local function pictureFile(item)
         if not (getcustomasset and writefile and isfile and isfolder and makefolder) then return nil end
-        local stamp = item.ImageUrl:gsub("[^%w]", "")
-        local path = cache .. "/" .. tostring(item.Id or "script"):gsub("[^%w]", "") .. "-" .. stamp:sub(-20) .. ".png"
+        local path = cache .. "/" .. hash(item.ImageUrl) .. ".png"
         if not isfile(path) then
             local data = fetch(item.ImageUrl)
             if type(data) ~= "string" or #data > MAX_IMAGE then return nil end
@@ -40215,7 +40292,7 @@ return function(Window, config)
 
     
     local function fit()
-        local rows = math.clamp(math.ceil(#ScriptHub.Items / 3), 1, MAX_ROWS)
+        local rows = math.clamp(math.ceil(#ScriptHub.Items / 3), 1, maxRows)
         
         boxHeight = 56 + 8 + 2 * MARGIN + rows * CARD_HEIGHT + (rows - 1) * CARD_GAP
         page.Size = UDim2.fromOffset(BOX_WIDTH, boxHeight)
@@ -40252,7 +40329,7 @@ return function(Window, config)
         for order, item in ipairs(ScriptHub.Items) do
             local frame, picture = card(item, order)
             cards[order] = frame
-            if item.ImageUrl and not thumbnailOf(item) then
+            if item.ImageUrl and not item.Thumbnail then
                 waiting[#waiting + 1] = { Item = item, Picture = picture }
             end
         end
@@ -40277,11 +40354,16 @@ return function(Window, config)
                 return
             end
             loadedAt = os.clock()
-            local items = itemsFrom(data)
+            local read, items = pcall(config.Parse or itemsFrom, data)
+            if not read or type(items) ~= "table" then
+                warn("ScriptHub: the list could not be read: " .. tostring(items))
+                subtitle.Text = #ScriptHub.Items == 0 and "Couldn't read the list." or summary()
+                return
+            end
             
             local parts = {}
             for index, item in ipairs(items) do
-                parts[index] = table.concat({ item.Id, item.Title, tostring(item.Status), tostring(item.Players), tostring(item.ImageUrl), tostring(item.Url), tostring(item.Key) }, "|")
+                parts[index] = table.concat({ tostring(item.Id), tostring(item.Title), tostring(item.Status), tostring(item.Players), tostring(item.ImageUrl), tostring(item.Url), tostring(item.Key) }, "|")
             end
             local signature = table.concat(parts, "\n")
             if signature ~= shown then
@@ -40301,7 +40383,7 @@ return function(Window, config)
         scale.Scale = target * 0.96
         Tween(root, 0.15, { BackgroundTransparency = 0.45 }):Play()
         Tween(scale, 0.18, { Scale = target }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
-        if not loadedAt or os.clock() - loadedAt > REFRESH_AFTER then
+        if not loadedAt or os.clock() - loadedAt > refreshAfter then
             ScriptHub:Refresh()
         end
     end
@@ -40603,9 +40685,11 @@ return function(Window, config)
     end
     local state = {
         Ids = ids,
-        Volume = math.clamp(tonumber(saved.Volume) or 0.5, 0, 1),
-        Loop = saved.Loop == true,
-        Shuffle = saved.Shuffle == true,
+        Volume = math.clamp(tonumber(saved.Volume) or tonumber(config.Volume) or 0.5, 0, 1),
+        
+        Loop = saved.Loop == true or (saved.Loop == nil and config.Loop == true),
+        Shuffle = saved.Shuffle == true or (saved.Shuffle == nil and config.Shuffle == true),
+        ThemeColour = saved.ThemeColour == true or nil,
         Accent = type(saved.Accent) == "string" and saved.Accent or nil,
         Links = type(saved.Links) == "table" and saved.Links or {},
         Order = type(saved.Order) == "table" and saved.Order or {},
@@ -40615,9 +40699,16 @@ return function(Window, config)
     end
     
     local picked
+    
+    local function accentHex()
+        if state.Accent then return state.Accent end
+        if state.ThemeColour or type(config.Color) ~= "string" then return nil end
+        return config.Color
+    end
     local function useAccent()
-        local ok, colour = pcall(Color3.fromHex, state.Accent or "")
-        picked = state.Accent and ok and colour or nil
+        local hex = accentHex()
+        local ok, colour = pcall(Color3.fromHex, hex or "")
+        picked = hex and ok and colour or nil
     end
     useAccent()
     local artists = {}
@@ -41225,7 +41316,7 @@ return function(Window, config)
         end
         panel = FloatingPanel(Window, {
             Name = "Music",
-            Title = "NOW PLAYING",
+            Title = config.Title or "NOW PLAYING",
             Icon = "music",
             Width = WIDTH,
             Height = CONTROLS,
@@ -41563,6 +41654,7 @@ return function(Window, config)
         local themeDot
         local function choose(hex)
             state.Accent = hex
+            state.ThemeColour = hex == nil or nil
             useAccent()
             store()
             panel:Repaint()
@@ -41711,10 +41803,10 @@ return function(Window, config)
             addText.TextColor3 = ink
             themeDot.BackgroundColor3 = palette.Text:Lerp(Color3.new(0, 0, 0), 0.55)
             for _, ring in pairs(rings) do
-                ring.Stroke.Enabled = ring.Hex == state.Accent
+                ring.Stroke.Enabled = ring.Hex == accentHex()
             end
-            if state.Accent then
-                hue:Set((Color3.fromHex(state.Accent):ToHSV()))
+            if picked then
+                hue:Set((picked:ToHSV()))
             end
         end)
         return built
@@ -41957,41 +42049,61 @@ end function __DARKLUA_BUNDLE_MODULES.aE()
 
 
 
+
+local Preferences = __DARKLUA_BUNDLE_MODULES.load('w')
+
 return function(Window, config)
+    local included = Preferences.Included
     local function options(value)
-        return type(value) == "table" and value or nil
+        return type(value) == "table" and value or {}
     end
     Window.Extras = {}
     Window.Features = {
-        ScriptHub = config.ScriptHub ~= nil and config.ScriptHub ~= false,
-        MusicPlayer = config.MusicPlayer ~= nil and config.MusicPlayer ~= false,
-        AntiAfk = config.AntiAfk == true,
+        ScriptHub = included(config.ScriptHub),
+        MusicPlayer = included(config.MusicPlayer),
+        AntiAfk = included(config.AntiAfk),
     }
 
-    if Window.Features.ScriptHub then
-        local scripts = Window:ScriptHub(options(config.ScriptHub))
+    local function add(name, build)
+        if not Window.Features[name] then return end
+        local ok, err = pcall(build, options(config[name]))
+        if not ok then
+            Window.Features[name] = false
+            warn("H4xUI: " .. name .. " could not start: " .. tostring(err))
+        end
+    end
+
+    add("ScriptHub", function(settings)
+        local scripts = Window:ScriptHub(settings)
         Window.Extras.Scripts = scripts
-        Window:CreateTopbarButton("Scripts", "gamepad-2", function()
+        Window:CreateTopbarButton("Scripts", settings.Icon or "gamepad-2", function()
             scripts:Open()
         end, 990)
-    end
-    if Window.Features.MusicPlayer then
-        local music = Window:MusicPlayer(options(config.MusicPlayer))
+    end)
+    add("MusicPlayer", function(settings)
+        local music = Window:MusicPlayer(settings)
         Window.Extras.Music = music
         
-        Window:CreateTopbarButton("Music", "music", function()
+        Window:CreateTopbarButton("Music", settings.Icon or "music", function()
             if music.Opened then
                 music:Close()
             else
                 music:Open()
             end
         end, 989)
-    end
-    if Window.Features.AntiAfk then
-        Window:CreateTopbarButton("AntiAfk", "shield-check", function()
+        if settings.Open == true then
+            task.spawn(function()
+                task.wait(1)
+                while Window.Intro and Window.Intro.Running do task.wait(0.2) end
+                if not Window.Destroyed then music:Open() end
+            end)
+        end
+    end)
+    add("AntiAfk", function(settings)
+        Window:CreateTopbarButton("AntiAfk", settings.Icon or "shield-check", function()
             Window:ToggleAntiAfk()
         end, 988)
-    end
+    end)
 end
 end end
 local WindUI = {

@@ -26143,7 +26143,489 @@ return {
     },
     
 }end function __DARKLUA_BUNDLE_MODULES.t()
+
+
+
+local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
+
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local PULSE_EVERY = 60
+
+local AntiAfk = {}
+
+function AntiAfk.new()
+    local idled, timer
+    local self = { Enabled = false, Pulses = 0, LastPulse = nil, Since = nil, OnPulse = nil }
+
+    local function pulse()
+        local ok = pcall(function()
+            local user = game:GetService("VirtualUser")
+            user:CaptureController()
+            user:ClickButton2(Vector2.new())
+        end)
+        if not ok then return end
+        self.LastPulse = os.clock()
+        self.Pulses += 1
+        if self.OnPulse then Creator.SafeCallback(self.OnPulse) end
+    end
+
+    
+    local function holding()
+        return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+            or UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
+    end
+
+    function self:Set(enabled)
+        enabled = enabled == true
+        local started = enabled and not self.Enabled
+        self.Enabled = enabled
+        if not enabled then
+            self.Since = nil
+        end
+        if idled and (started or not enabled) then
+            idled:Disconnect()
+            timer:Disconnect()
+            idled, timer = nil, nil
+        end
+        if not started then return end
+        self.Since = os.clock()
+        self.LastPulse = nil
+        idled = Creator.AddSignal(game:GetService("Players").LocalPlayer.Idled, function()
+            if not self.LastPulse or os.clock() - self.LastPulse > 5 then pulse() end
+        end)
+        local waited = 0
+        timer = Creator.AddSignal(RunService.Heartbeat, function(dt)
+            waited += dt
+            if waited < 1 then return end
+            waited = 0
+            local due = not self.LastPulse or os.clock() - self.LastPulse >= PULSE_EVERY
+            if due and not holding() then pulse() end
+        end)
+    end
+
+    return self
+end
+
+return AntiAfk
+end function __DARKLUA_BUNDLE_MODULES.u()
+
+
+
+local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
+local New = Creator.New
+
+local RunService = game:GetService("RunService")
+
+local HEADER = 38
+local RADIUS = 16
+local SOFT = "rbxassetid://8992230677"
+local WHITE = Color3.new(1, 1, 1)
+
+local function themeColor(key, fallback)
+    local value = Creator.GetThemeProperty(key, Creator.Theme)
+    if typeof(value) == "Color3" then return value end
+    if type(value) == "table" and value.Color then return value.Color.Keypoints[1].Value end
+    return fallback
+end
+
+local function paletteOf(own)
+    local accent = own or themeColor("Button", Color3.fromHex("#3B82F6"))
+    local text = themeColor("Text", WHITE)
+    local light = text.R * 0.299 + text.G * 0.587 + text.B * 0.114 < 0.5
+    local base = light and Color3.fromRGB(250, 250, 252) or Color3.fromRGB(12, 12, 16)
+    return {
+        Accent = accent,
+        Text = text,
+        Top = base:Lerp(accent, light and 0.16 or 0.24),
+        Bottom = base:Lerp(accent, light and 0.02 or 0.03),
+    }
+end
+
+local function setIcon(label, name)
+    local glyph = Creator.Icon(name)
+    label.Image = glyph[1]
+    label.ImageRectOffset = glyph[2].ImageRectPosition
+    label.ImageRectSize = glyph[2].ImageRectSize
+end
+
+local function icon(name, size, properties)
+    local label = New("ImageLabel", {
+        Size = UDim2.fromOffset(size, size),
+        BackgroundTransparency = 1,
+    })
+    setIcon(label, name)
+    for key, property in pairs(properties or {}) do
+        label[key] = property
+    end
+    return label
+end
+
+
+local function soft(parent, spread, drop, transparency, sliceScale)
+    return New("ImageLabel", {
+        Name = "Soft",
+        Image = SOFT,
+        ImageColor3 = Color3.new(0, 0, 0),
+        ImageTransparency = transparency,
+        ScaleType = Enum.ScaleType.Slice,
+        SliceCenter = Rect.new(99, 99, 99, 99),
+        SliceScale = sliceScale,
+        BackgroundTransparency = 1,
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(0.5, 0, 0.5, drop),
+        Size = UDim2.new(1, spread, 1, spread),
+        ZIndex = 0,
+        Parent = parent,
+    })
+end
+
+
+
+return function(Window, config)
+    local screen = Window.Library.ScreenGui
+    local layer = screen:FindFirstChild("FloatingSections")
+    if not layer then
+        layer = New("Frame", {
+            Name = "FloatingSections",
+            Size = UDim2.fromScale(1, 1),
+            BackgroundTransparency = 1,
+            ZIndex = 20,
+            Parent = screen,
+        })
+    end
+    local width, height = config.Width, HEADER + config.Height
+    local panel = { Visible = false, Collapsed = false }
+
+    local host = New("Frame", {
+        Name = "FloatingSection",
+        Visible = false,
+        Size = UDim2.fromOffset(width, height),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        ZIndex = 2,
+        Parent = layer,
+    })
+    host:SetAttribute("Panel", config.Name)
+
+    soft(host, 56, 8, 0.45, 0.55)
+    local glow = soft(host, 46, 0, 0.78, 0.5)
+    local surface = New("UIGradient", { Rotation = 100 })
+    local rim = New("UIGradient", { Rotation = 90 })
+    New("Frame", {
+        Name = "Card",
+        Size = UDim2.fromScale(1, 1),
+        BackgroundColor3 = WHITE,
+        BorderSizePixel = 0,
+        ZIndex = 1,
+        Parent = host,
+    }, {
+        New("UICorner", { CornerRadius = UDim.new(0, RADIUS) }),
+        surface,
+        New("UIStroke", { Color = WHITE, Thickness = 1, Transparency = 0.35 }, { rim }),
+    })
+
+    local header = New("Frame", {
+        Name = "Header",
+        Size = UDim2.new(1, 0, 0, HEADER),
+        BackgroundTransparency = 1,
+        ZIndex = 2,
+        Parent = host,
+    })
+    local mark = icon(config.Icon, 14, {
+        AnchorPoint = Vector2.new(0, 0.5),
+        Position = UDim2.new(0, 14, 0.5, 0),
+        Parent = header,
+    })
+    New("TextLabel", {
+        Text = config.Title,
+        TextSize = 11,
+        FontFace = Font.new(Creator.Font, Enum.FontWeight.Bold),
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+        TextTransparency = 0.3,
+        BackgroundTransparency = 1,
+        
+        Size = UDim2.new(1, -(46 + (#(config.Buttons or {}) + 2) * 28), 1, 0),
+        Position = UDim2.fromOffset(36, 0),
+        ThemeTag = { TextColor3 = "Text" },
+        Parent = header,
+    })
+    local actions = New("Frame", {
+        Name = "Actions",
+        AnchorPoint = Vector2.new(1, 0.5),
+        Position = UDim2.new(1, -8, 0.5, 0),
+        Size = UDim2.new(0, 112, 0, 28),
+        BackgroundTransparency = 1,
+        Parent = header,
+    }, {
+        New("UIListLayout", {
+            FillDirection = Enum.FillDirection.Horizontal,
+            HorizontalAlignment = Enum.HorizontalAlignment.Right,
+            VerticalAlignment = Enum.VerticalAlignment.Center,
+            SortOrder = Enum.SortOrder.LayoutOrder,
+            Padding = UDim.new(0, 2),
+        }),
+    })
+    local body = New("Frame", {
+        Name = "Body",
+        Position = UDim2.fromOffset(0, HEADER),
+        Size = UDim2.new(1, 0, 0, config.Height),
+        BackgroundTransparency = 1,
+        ZIndex = 2,
+        Parent = host,
+    })
+
+    local order = 0
+    local pictures = {}
+    local function action(name, glyphName, callback)
+        order += 1
+        local picture = icon(glyphName, 14, {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromScale(0.5, 0.5),
+            ImageTransparency = 0.35,
+        })
+        pictures[#pictures + 1] = picture
+        local button = New("ImageButton", {
+            Name = name,
+            Size = UDim2.fromOffset(26, 28),
+            LayoutOrder = order,
+            BackgroundTransparency = 1,
+            Parent = actions,
+        }, { picture })
+        Creator.AddSignal(button.MouseEnter, function()
+            picture.ImageTransparency = 0
+        end)
+        Creator.AddSignal(button.MouseLeave, function()
+            picture.ImageTransparency = 0.35
+        end)
+        Creator.AddSignal(button.Activated, function()
+            Creator.SafeCallback(callback)
+        end)
+        return picture
+    end
+
+    for _, item in ipairs(config.Buttons or {}) do
+        action(item.Name, item.Icon, item.Callback)
+    end
+    local chevron
+    chevron = action("Collapse", "chevron-up", function()
+        panel.Collapsed = not panel.Collapsed
+        body.Visible = not panel.Collapsed
+        host.Size = UDim2.fromOffset(width, panel.Collapsed and HEADER or height)
+        setIcon(chevron, panel.Collapsed and "chevron-down" or "chevron-up")
+    end)
+    action("Close", "x", function()
+        panel:Hide()
+        if config.OnClose then Creator.SafeCallback(config.OnClose) end
+    end)
+
+    
+    local painters = {}
+    local function own()
+        return config.Accent and config.Accent() or nil
+    end
+    local paintedAccent, paintedTheme
+    function panel:Repaint()
+        paintedAccent, paintedTheme = own(), Creator.Theme
+        local palette = paletteOf(paintedAccent)
+        surface.Color = ColorSequence.new(palette.Top, palette.Bottom)
+        rim.Color = ColorSequence.new(palette.Accent, palette.Bottom:Lerp(palette.Text, 0.16))
+        glow.ImageColor3 = palette.Accent
+        mark.ImageColor3 = palette.Accent:Lerp(palette.Text, 0.3)
+        for _, picture in ipairs(pictures) do
+            picture.ImageColor3 = palette.Text
+        end
+        for _, painter in ipairs(painters) do
+            painter(palette)
+        end
+    end
+    function panel:OnPaint(painter)
+        painters[#painters + 1] = painter
+        painter(paletteOf(own()))
+    end
+    panel:Repaint()
+    Creator.AddSignal(RunService.Heartbeat, function()
+        if host.Visible and (paintedAccent ~= own() or paintedTheme ~= Creator.Theme) then
+            panel:Repaint()
+        end
+    end)
+
+    local function raise()
+        for _, sibling in ipairs(layer:GetChildren()) do
+            if sibling.Name == host.Name then sibling.ZIndex = 1 end
+        end
+        host.ZIndex = 2
+    end
+
+    
+    local start
+    local drag = Creator.Drag(host, { host }, function(dragging)
+        if dragging then
+            start = host.Position
+            raise()
+        end
+    end, nil, screen.UIScale, function(delta, _, scale)
+        local viewport, size = screen.AbsoluteSize, host.AbsoluteSize
+        local origin = Vector2.new(start.X.Offset, start.Y.Offset) * scale
+        return Vector2.new(
+            math.clamp(delta.X, -origin.X, math.max(-origin.X, viewport.X - size.X - origin.X)),
+            math.clamp(delta.Y, -origin.Y, math.max(-origin.Y, viewport.Y - size.Y - origin.Y))
+        )
+    end, function(_, point)
+        return not config.CanDrag or config.CanDrag(point)
+    end)
+    local recover = Creator.KeepInViewport(host, screen, function()
+        return host.Visible and not Window.Destroyed
+    end)
+
+    function panel:SetHeight(bodyHeight)
+        height = HEADER + bodyHeight
+        body.Size = UDim2.new(1, 0, 0, bodyHeight)
+        if not panel.Collapsed then host.Size = UDim2.fromOffset(width, height) end
+        task.defer(recover)
+    end
+
+    local placed = false
+    function panel:Show()
+        if Window.Destroyed then return end
+        if not placed then
+            placed = true
+            local scale = math.max(0.01, screen.UIScale.Scale)
+            local viewport = screen.AbsoluteSize / scale
+            local size = Vector2.new(width, height)
+            local point = config.Place(viewport, size)
+            host.Position = UDim2.fromOffset(
+                math.clamp(point.X, 0, math.max(0, viewport.X - size.X)),
+                math.clamp(point.Y, 0, math.max(0, viewport.Y - size.Y))
+            )
+        end
+        panel.Visible = true
+        host.Visible = true
+        panel:Repaint()
+        raise()
+        task.defer(recover)
+    end
+
+    function panel:Hide()
+        panel.Visible = false
+        host.Visible = false
+    end
+
+    function panel:Destroy()
+        drag:Destroy()
+        host:Destroy()
+    end
+
+    panel.Object = host
+    panel.Body = body
+    panel.Soft = soft
+    return panel
+end
+end function __DARKLUA_BUNDLE_MODULES.v()
+
+
+local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
+local FloatingPanel = __DARKLUA_BUNDLE_MODULES.load('u')
+local New = Creator.New
+local Tween = Creator.Tween
+
+local RunService = game:GetService("RunService")
+
+local GREEN = Color3.fromHex("#4ADE80")
+
+
+local function clock(seconds)
+    seconds = math.max(0, math.floor(seconds or 0))
+    local days, hours = math.floor(seconds / 86400), math.floor(seconds / 3600) % 24
+    local minutes = math.floor(seconds / 60) % 60
+    if days > 0 then return string.format("%dd %dh %dmin", days, hours, minutes) end
+    if hours > 0 then return string.format("%dh %dmin", hours, minutes) end
+    if minutes > 0 then return string.format("%dmin %ds", minutes, seconds % 60) end
+    return string.format("%ds", seconds)
+end
+
+local function text(value, weight, properties)
+    local label = New("TextLabel", {
+        Text = value,
+        TextSize = 13,
+        FontFace = Font.new(Creator.Font, weight),
+        BackgroundTransparency = 1,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ThemeTag = { TextColor3 = "Text" },
+    })
+    for key, property in pairs(properties) do
+        label[key] = property
+    end
+    return label
+end
+
+return function(Window, antiAfk)
+    local panel = FloatingPanel(Window, {
+        Name = "AntiAfk",
+        Title = "ANTI-AFK",
+        Icon = "shield-check",
+        Width = 190,
+        Height = 46,
+        Place = function(viewport, size)
+            return Vector2.new(viewport.X - size.X - 16, viewport.Y * 0.52 - size.Y - 10)
+        end,
+    })
+    local body = panel.Body
+
+    local function row(name, y)
+        text(name, Enum.FontWeight.Medium, {
+            Position = UDim2.fromOffset(12, y),
+            Size = UDim2.new(0.5, -12, 0, 18),
+            TextTransparency = 0.4,
+            Parent = body,
+        })
+        return text("", Enum.FontWeight.SemiBold, {
+            Name = name,
+            AnchorPoint = Vector2.new(1, 0),
+            Position = UDim2.new(1, -12, 0, y),
+            Size = UDim2.new(0.5, 0, 0, 18),
+            TextXAlignment = Enum.TextXAlignment.Right,
+            Parent = body,
+        })
+    end
+    local pulses = row("Pulse", 0)
+    local away = row("AFK for", 20)
+
+    local function refresh()
+        pulses.Text = tostring(antiAfk.Pulses)
+        away.Text = clock(antiAfk.Since and os.clock() - antiAfk.Since or 0)
+    end
+
+    
+    antiAfk.OnPulse = function()
+        refresh()
+        local resting = pulses.TextColor3
+        pulses.TextColor3 = GREEN
+        Tween(pulses, 1.2, { TextColor3 = resting }):Play()
+    end
+
+    local waited = 0
+    Creator.AddSignal(RunService.Heartbeat, function(dt)
+        if not panel.Visible then return end
+        waited += dt
+        if waited >= 0.25 then
+            waited = 0
+            refresh()
+        end
+    end)
+
+    local show = panel.Show
+    function panel:Show()
+        refresh()
+        show(panel)
+    end
+    return panel
+end
+end function __DARKLUA_BUNDLE_MODULES.w()
 local Storage = __DARKLUA_BUNDLE_MODULES.load('i')
+local AntiAfk = __DARKLUA_BUNDLE_MODULES.load('t')
 local Preferences = {}
 
 local function keyboardKey(value)
@@ -26163,6 +26645,7 @@ function Preferences.Load(config, library, path)
         Sections = {},
         Transparent = config.Transparent,
         Notifications = true,
+        AntiAfk = config.AntiAfk == true,
         NotificationSounds = config.NotificationSound ~= false
             and not (type(config.NotificationSound) == "table" and config.NotificationSound.Enabled == false),
         ToggleKey = (keyboardKey(config.ToggleKey) or Enum.KeyCode.RightShift).Name,
@@ -26184,6 +26667,7 @@ function Preferences.Load(config, library, path)
         if type(saved.Scale) == "number" and saved.Scale == saved.Scale then state.Scale = math.clamp(saved.Scale, 30, 120) end
         if type(saved.Transparent) == "boolean" then state.Transparent = saved.Transparent end
         if type(saved.Notifications) == "boolean" then state.Notifications = saved.Notifications end
+        if type(saved.AntiAfk) == "boolean" then state.AntiAfk = saved.AntiAfk end
         if type(saved.NotificationSounds) == "boolean" then state.NotificationSounds = saved.NotificationSounds end
         local key = keyboardKey(saved.ToggleKey)
         if key then state.ToggleKey = key.Name end
@@ -26236,6 +26720,53 @@ function Preferences.Attach(window, library, config, state, hadSaved, path)
     function window:SetTheme(name)
         return library:SetTheme(name)
     end
+    local antiAfk = AntiAfk.new()
+    
+    local included = config.AntiAfk == true
+    antiAfk:Set(included and state.AntiAfk)
+    window.AntiAfk = antiAfk
+    local afkPanel
+    function window:ShowAntiAfk()
+        afkPanel = afkPanel or __DARKLUA_BUNDLE_MODULES.load('v')(window, antiAfk)
+        afkPanel:Show()
+        return afkPanel
+    end
+    function window:SetAntiAfk(enabled)
+        if type(enabled) ~= "boolean" then return false end
+        local changed = state.AntiAfk ~= enabled
+        state.AntiAfk = enabled
+        antiAfk:Set(enabled)
+        if changed then
+            if enabled then
+                window:ShowAntiAfk()
+            elseif afkPanel then
+                afkPanel:Hide()
+            end
+        end
+        
+        local switch = window.AntiAfkToggle
+        if switch and switch.Value ~= enabled then switch:Set(enabled, false) end
+        save()
+        return self
+    end
+    
+    function window:ToggleAntiAfk()
+        if not state.AntiAfk then
+            window:SetAntiAfk(true)
+        elseif afkPanel and afkPanel.Visible then
+            window:SetAntiAfk(false)
+        else
+            window:ShowAntiAfk()
+        end
+    end
+    
+    if included and state.AntiAfk then
+        task.spawn(function()
+            task.wait(1)
+            while window.Intro and window.Intro.Running do task.wait(0.2) end
+            if state.AntiAfk and not window.Destroyed then window:ShowAntiAfk() end
+        end)
+    end
     function window:SetNotifications(enabled)
         if type(enabled) ~= "boolean" then return false end
         state.Notifications = enabled
@@ -26261,7 +26792,7 @@ function Preferences.Attach(window, library, config, state, hadSaved, path)
 end
 
 return Preferences
-end function __DARKLUA_BUNDLE_MODULES.u()
+end function __DARKLUA_BUNDLE_MODULES.x()
 local environment = (getgenv and getgenv()) or _G
 environment.__H4xUIWindows = environment.__H4xUIWindows or {}
 local windows = environment.__H4xUIWindows
@@ -26283,7 +26814,7 @@ function Runtime.Register(path, window)
 end
 
 return Runtime
-end function __DARKLUA_BUNDLE_MODULES.v()
+end function __DARKLUA_BUNDLE_MODULES.y()
 return function(options)
     local config = table.clone(options or {})
     config.Title = config.Title or config.Name
@@ -26325,12 +26856,11 @@ return function(options)
             OnlyMobile = false,
             CornerRadius = UDim.new(0, 14),
             StrokeThickness = 1,
-            Color = ColorSequence.new(Color3.fromHex("#7C3AED"), Color3.fromHex("#DB9CFF")),
         }
     end
     return config
 end
-end function __DARKLUA_BUNDLE_MODULES.w()
+end function __DARKLUA_BUNDLE_MODULES.z()
 
 return [==[
 {
@@ -26373,7 +26903,7 @@ return [==[
   }
 }
 ]==]
-end function __DARKLUA_BUNDLE_MODULES.x()
+end function __DARKLUA_BUNDLE_MODULES.A()
 local Button = {}
 
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
@@ -26517,7 +27047,7 @@ function Button.New(Title, Icon, Callback, Variant, Parent, Dialog, FullRounded,
 end
 
 
-return Button end function __DARKLUA_BUNDLE_MODULES.y()
+return Button end function __DARKLUA_BUNDLE_MODULES.B()
 local Input = {}
 
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
@@ -26651,7 +27181,7 @@ function Input.New(Placeholder, Icon, Parent, Type, Callback, OnChange, Radius, 
 end
 
 
-return Input end function __DARKLUA_BUNDLE_MODULES.z()
+return Input end function __DARKLUA_BUNDLE_MODULES.C()
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local New = Creator.New
 local Tween = Creator.Tween
@@ -26806,7 +27336,7 @@ function DialogModule.Create(Key)
     return Dialog
 end
 
-return DialogModule end function __DARKLUA_BUNDLE_MODULES.A()
+return DialogModule end function __DARKLUA_BUNDLE_MODULES.D()
 local KeySystem = {}
 
 
@@ -26814,11 +27344,11 @@ local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local New = Creator.New
 local Tween = Creator.Tween
 
-local CreateButton = __DARKLUA_BUNDLE_MODULES.load('x').New
-local CreateInput = __DARKLUA_BUNDLE_MODULES.load('y').New
+local CreateButton = __DARKLUA_BUNDLE_MODULES.load('A').New
+local CreateInput = __DARKLUA_BUNDLE_MODULES.load('B').New
 
 function KeySystem.new(Config, Filename, func)
-    local KeyDialogInit = __DARKLUA_BUNDLE_MODULES.load('z').Init(nil, Config.WindUI.ScreenGui.KeySystem)
+    local KeyDialogInit = __DARKLUA_BUNDLE_MODULES.load('C').Init(nil, Config.WindUI.ScreenGui.KeySystem)
     local KeyDialog = KeyDialogInit.Create(true)
     
     local Services = {}
@@ -27299,7 +27829,7 @@ function KeySystem.new(Config, Filename, func)
 end
 
 return KeySystem
-end function __DARKLUA_BUNDLE_MODULES.B()
+end function __DARKLUA_BUNDLE_MODULES.E()
 
 
 local function map(value, inMin, inMax, outMin, outMax)
@@ -27317,14 +27847,14 @@ local function getOffset()
 end
 
 return { viewportPointToWorld, getOffset }
-end function __DARKLUA_BUNDLE_MODULES.C()
+end function __DARKLUA_BUNDLE_MODULES.F()
 
 
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local New = Creator.New
 
 
-local viewportPointToWorld, getOffset = unpack(__DARKLUA_BUNDLE_MODULES.load('B'))
+local viewportPointToWorld, getOffset = unpack(__DARKLUA_BUNDLE_MODULES.load('E'))
 local BlurFolder = Instance.new("Folder", game:GetService("Workspace").CurrentCamera)
 
 
@@ -27461,11 +27991,11 @@ return function(distance)
 
 	return Blur
 end
-end function __DARKLUA_BUNDLE_MODULES.D()
+end function __DARKLUA_BUNDLE_MODULES.G()
 
 
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
-local AcrylicBlur = __DARKLUA_BUNDLE_MODULES.load('C')
+local AcrylicBlur = __DARKLUA_BUNDLE_MODULES.load('F')
 
 local New = Creator.New
 
@@ -27586,13 +28116,13 @@ return function(props)
 
 	return AcrylicPaint, Blur
 end
-end function __DARKLUA_BUNDLE_MODULES.E()
+end function __DARKLUA_BUNDLE_MODULES.H()
 
 
 local Acrylic = {
-	AcrylicBlur = __DARKLUA_BUNDLE_MODULES.load('C'),
+	AcrylicBlur = __DARKLUA_BUNDLE_MODULES.load('F'),
 	
-	AcrylicPaint = __DARKLUA_BUNDLE_MODULES.load('D'),
+	AcrylicPaint = __DARKLUA_BUNDLE_MODULES.load('G'),
 }
 
 function Acrylic.init()
@@ -27640,7 +28170,7 @@ function Acrylic.init()
 end
 
 return Acrylic
-end function __DARKLUA_BUNDLE_MODULES.F()
+end function __DARKLUA_BUNDLE_MODULES.I()
 local Audio = {}
 Audio.DefaultSoundId = "rbxassetid://5153734608"
 
@@ -27703,7 +28233,7 @@ function Audio.new(parent)
 end
 
 return Audio
-end function __DARKLUA_BUNDLE_MODULES.G()
+end function __DARKLUA_BUNDLE_MODULES.J()
 local PopupModule = {}
 
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
@@ -27723,7 +28253,7 @@ function PopupModule.new(PopupConfig)
         IconSize = 22,
     }
     
-    local DialogInit = __DARKLUA_BUNDLE_MODULES.load('z').Init(nil, PopupConfig.WindUI.ScreenGui.Popups)
+    local DialogInit = __DARKLUA_BUNDLE_MODULES.load('C').Init(nil, PopupConfig.WindUI.ScreenGui.Popups)
     local Dialog = DialogInit.Create(true)
     
     local ThumbnailSize = 200
@@ -27883,7 +28413,7 @@ function PopupModule.new(PopupConfig)
         }),
     })
 
-    local CreateButton = __DARKLUA_BUNDLE_MODULES.load('x').New
+    local CreateButton = __DARKLUA_BUNDLE_MODULES.load('A').New
     
     for _, values in next, Popup.Buttons do
         CreateButton(values.Title, values.Icon, values.Callback, values.Variant, ButtonsContainer, Dialog)
@@ -27895,7 +28425,7 @@ function PopupModule.new(PopupConfig)
     return Popup
 end
 
-return PopupModule end function __DARKLUA_BUNDLE_MODULES.H()
+return PopupModule end function __DARKLUA_BUNDLE_MODULES.K()
 return {
     {
         Name = "Ocean Blue",
@@ -28360,7 +28890,7 @@ return {
         ShortcutDesc = "#C08A8F",
     },
 }
-end function __DARKLUA_BUNDLE_MODULES.I()
+end function __DARKLUA_BUNDLE_MODULES.L()
 
 local function makeTheme(name, background, accent)
     return {
@@ -28401,9 +28931,9 @@ return {
     Midnight = makeTheme("H4x Midnight", "#0D0914", "#181120"),
     Violet = makeTheme("H4x Violet", "#160C23", "#29153D"),
 }
-end function __DARKLUA_BUNDLE_MODULES.J()
-local Presets = __DARKLUA_BUNDLE_MODULES.load('H')
-local H4xThemes = __DARKLUA_BUNDLE_MODULES.load('I')
+end function __DARKLUA_BUNDLE_MODULES.M()
+local Presets = __DARKLUA_BUNDLE_MODULES.load('K')
+local H4xThemes = __DARKLUA_BUNDLE_MODULES.load('L')
 return function(WindUI)
     local themes = {
         ["H4x Midnight"] = H4xThemes.Midnight,
@@ -28646,7 +29176,7 @@ return function(WindUI)
     end
     return themes
 end
-end function __DARKLUA_BUNDLE_MODULES.K()
+end function __DARKLUA_BUNDLE_MODULES.N()
 local Label = {}
 
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
@@ -28746,7 +29276,7 @@ function Label.New(Text, Icon, Parent, IsPlaceholder, Radius)
 end
 
 
-return Label end function __DARKLUA_BUNDLE_MODULES.L()
+return Label end function __DARKLUA_BUNDLE_MODULES.O()
 local ScrollSlider = {}
 
 local UserInputService = game:GetService("UserInputService")
@@ -28919,7 +29449,7 @@ function ScrollSlider.New(ScrollingFrame, Parent, Window, Thickness)
 end
 
 
-return ScrollSlider end function __DARKLUA_BUNDLE_MODULES.M()
+return ScrollSlider end function __DARKLUA_BUNDLE_MODULES.P()
 local Tag = {}
 
 
@@ -29071,7 +29601,7 @@ end
 
 
 return Tag
-end function __DARKLUA_BUNDLE_MODULES.N()
+end function __DARKLUA_BUNDLE_MODULES.Q()
 local TweenService = game:GetService("TweenService")
 local ContentProvider = game:GetService("ContentProvider")
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
@@ -29082,16 +29612,83 @@ function Intro.Enabled(config)
     return config.Intro ~= false and not (type(config.Intro) == "table" and config.Intro.Enabled == false)
 end
 
+
+local function lockInput(shieldParent)
+    local RunService = game:GetService("RunService")
+    local ContextActionService = game:GetService("ContextActionService")
+    local NAME = "H4xUI/IntroLock"
+    local camera = workspace.CurrentCamera
+    local cameraType, cameraFrame = camera and camera.CameraType, camera and camera.CFrame
+    local shield
+
+    local keys = {
+        Enum.KeyCode.W, Enum.KeyCode.A, Enum.KeyCode.S, Enum.KeyCode.D, Enum.KeyCode.Space,
+        Enum.KeyCode.Up, Enum.KeyCode.Down, Enum.KeyCode.Left, Enum.KeyCode.Right, Enum.KeyCode.I, Enum.KeyCode.O,
+        Enum.KeyCode.Thumbstick1, Enum.KeyCode.Thumbstick2, Enum.KeyCode.ButtonA,
+        Enum.UserInputType.MouseButton2, Enum.UserInputType.MouseWheel,
+    }
+    for _, action in ipairs(Enum.PlayerActions:GetEnumItems()) do keys[#keys + 1] = action end
+    pcall(ContextActionService.BindActionAtPriority, ContextActionService, NAME, function(_, inputState)
+        
+        if inputState == Enum.UserInputState.End then return Enum.ContextActionResult.Pass end
+        return Enum.ContextActionResult.Sink
+    end, false, Enum.ContextActionPriority.High.Value + 100, table.unpack(keys))
+
+    
+    
+    local function stand()
+        local player = game:GetService("Players").LocalPlayer
+        local humanoid = player and player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+        if humanoid then humanoid:Move(Vector3.zero) end
+    end
+    pcall(stand)
+    if camera then
+        camera.CameraType = Enum.CameraType.Scriptable
+        
+        RunService:BindToRenderStep(NAME, Enum.RenderPriority.Camera.Value + 1, function()
+            camera.CameraType = Enum.CameraType.Scriptable
+            camera.CFrame = cameraFrame
+            pcall(stand)
+        end)
+    end
+    
+    shield = Instance.new("TextButton")
+    shield.Name = "InputShield"
+    shield.Size = UDim2.fromScale(1, 1)
+    shield.BackgroundTransparency = 1
+    shield.Text = ""
+    shield.AutoButtonColor = false
+    shield.Modal = true
+    shield.ZIndex = 10
+    shield.Parent = shieldParent
+
+    local released = false
+    return function()
+        if released then return end
+        released = true
+        pcall(ContextActionService.UnbindAction, ContextActionService, NAME)
+        pcall(RunService.UnbindFromRenderStep, RunService, NAME)
+        if camera then camera.CameraType = cameraType end
+        shield:Destroy()
+    end
+end
+
 function Intro.Start(window, config)
     local options = type(config.Intro) == "table" and config.Intro or {}
     local duration = tonumber(options.Duration) or 2.1
     if duration ~= duration then duration = 2.1 end
-    duration = math.clamp(duration, 0.6, 3)
+    
+    local lightning = options.Lightning == true
+    duration = math.clamp(duration, 0.6, lightning and 5 or 3)
     local accent = Text.Color(options.Color) or Color3.fromHex("#C1121F")
     local light = accent:Lerp(Color3.new(1, 1, 1), 0.7)
     local white = Color3.fromHex("#F5EDEE")
+    local strikeAt = 0.2
+    local impact = lightning and 0.5 or 0.15
+    local function when(normal, cinematic) return duration * (lightning and cinematic or normal) end
     local state = { Running = true, Completed = false, Cancelled = false, Revealed = false, Phase = "ignite", Duration = duration, UIElements = {} }
     local connections, tweens, threads = {}, {}, {}
+    local sounds = {}
     local gui
     window.Intro = state
 
@@ -29112,6 +29709,7 @@ function Intro.Start(window, config)
     function state:Cancel()
         if not self.Running then return end
         self.Cancelled = true
+        for _, sound in pairs(sounds) do sound:Destroy() end
         cleanup()
     end
     function state:Finish()
@@ -29161,6 +29759,10 @@ function Intro.Start(window, config)
     local holder = new("Frame", {
         Name = "Container", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Active = false,
     }, gui)
+    
+    if options.LockInput == true then
+        table.insert(connections, { Disconnect = lockInput(holder) })
+    end
     local backdrop = new("Frame", {
         Name = "Backdrop", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("#0B0507"),
         BackgroundTransparency = 1, BorderSizePixel = 0, Active = false,
@@ -29176,7 +29778,7 @@ function Intro.Start(window, config)
     }, stage)
     local effectFit = new("UIScale", { Scale = 1 }, effects)
     local glow = new("Frame", { Name = "Glow", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, effects)
-    for index = 1, 14 do
+    for index = 1, lightning and 0 or 14 do
         local disc = new("Frame", {
             Name = "Light" .. index, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
             Size = UDim2.fromOffset(350 - index * 17, 350 - index * 17), BorderSizePixel = 0,
@@ -29206,9 +29808,10 @@ function Intro.Start(window, config)
     gradient(slashGlow)
     local logo = new("Frame", {
         Name = "Logo", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 143),
-        Size = UDim2.fromOffset(260, 260), BackgroundTransparency = 1, Rotation = -7, ZIndex = 3,
+        Size = UDim2.fromOffset(260, 260), BackgroundTransparency = 1, Rotation = lightning and 0 or -7, ZIndex = 3,
     }, stage)
-    local logoScale = new("UIScale", { Scale = 0.68 }, logo)
+    
+    local logoScale = new("UIScale", { Scale = lightning and 1.14 or 0.68 }, logo)
     local fallback = new("TextLabel", {
         Name = "Monogram", Text = "H4X", TextSize = 100, TextColor3 = white, TextTransparency = 1,
         FontFace = Font.new(Creator.Font, Enum.FontWeight.Heavy), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
@@ -29242,6 +29845,14 @@ function Intro.Start(window, config)
             end)
             showLogo()
         end))
+        
+        
+        local deadline = os.clock() + 1.5
+        while state.Running and not image.IsLoaded and not state.AssetStatus and os.clock() < deadline do
+            task.wait()
+        end
+        if not state.Running then return state end
+        showLogo()
     end
     local titleClip = new("Frame", {
         Name = "TitleReveal", BackgroundTransparency = 1, Position = UDim2.new(0, 16, 0, 286),
@@ -29266,7 +29877,7 @@ function Intro.Start(window, config)
     }, stage)
     gradient(footer)
     local particles = {}
-    for index = 1, 18 do
+    for index = 1, lightning and 0 or 18 do
         local angle = index * math.pi * 2 / 18 + 0.22
         local outward = Vector2.new(math.cos(angle), math.sin(angle))
         local particle = new("Frame", {
@@ -29275,11 +29886,11 @@ function Intro.Start(window, config)
             BackgroundColor3 = index % 2 == 0 and light or accent, BackgroundTransparency = 1, BorderSizePixel = 0,
         }, effects)
         particles[index] = particle
-        later(duration * (0.12 + index * 0.008), function()
+        later(when(0.12, impact + 0.04) + duration * index * 0.006, function()
             tween(particle, duration * 0.12, { BackgroundTransparency = 0.15 })
             tween(particle, duration * 0.4, { Position = UDim2.new(0.5, outward.X * 165, 0.5, outward.Y * 142), Rotation = 130 })
         end)
-        later(duration * (0.34 + index * 0.008), function() tween(particle, duration * 0.2, { BackgroundTransparency = 1 }) end)
+        later(when(0.34, impact + 0.22) + duration * index * 0.006, function() tween(particle, duration * 0.2, { BackgroundTransparency = 1 }) end)
     end
     local ring = new("Frame", {
         Name = "OrbitRing", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
@@ -29300,7 +29911,7 @@ function Intro.Start(window, config)
             Size = UDim2.fromOffset(5, 5), BackgroundColor3 = light, BackgroundTransparency = 1, BorderSizePixel = 0,
         }, dotOrbit)
         new("UICorner", { CornerRadius = UDim.new(1, 0) }, dot)
-        later(duration * 0.3, function() tween(dot, duration * 0.2, { BackgroundTransparency = 0.2 }) end)
+        if not lightning then later(duration * 0.3, function() tween(dot, duration * 0.2, { BackgroundTransparency = 0.2 }) end) end
     end
     local scan = new("Frame", {
         Name = "Scan", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, -30),
@@ -29320,6 +29931,174 @@ function Intro.Start(window, config)
         }),
         Color = ColorSequence.new(Color3.new(0, 0, 0)),
     }, vignette)
+    local bolts, layers, flash, awaken = {}, {}, nil, nil
+    if lightning then
+        line.Visible, slashGlow.Visible = false, false
+        for index, depth in ipairs({ 1, 4 }) do
+            layers[index] = new("Frame", {
+                Name = index == 1 and "BoltsBehind" or "BoltsFront", BackgroundTransparency = 1,
+                Size = UDim2.fromOffset(0, 0), ZIndex = depth,
+            }, stage)
+        end
+
+        
+        for name, entry in pairs(type(options.Sounds) == "table" and options.Sounds or {}) do
+            sounds[name] = new("Sound", { Name = "H4xUI/Intro" .. name, SoundId = entry.Id, Volume = entry.Volume or 0.6 },
+                game:GetService("SoundService"))
+        end
+        
+        local eyeSpec = type(options.Eye) == "table" and image.Image ~= "" and options.Eye or nil
+        table.insert(threads, task.spawn(function()
+            local list = eyeSpec and { eyeSpec.Image, eyeSpec.Glow } or {}
+            for _, sound in pairs(sounds) do list[#list + 1] = sound end
+            pcall(ContentProvider.PreloadAsync, ContentProvider, list)
+        end))
+        
+        local deadline = os.clock() + 1.5
+        repeat
+            local ready = true
+            for _, sound in pairs(sounds) do ready = ready and sound.IsLoaded end
+            if not ready then task.wait() end
+        until ready or os.clock() > deadline or not state.Running
+        if not state.Running then return state end
+        local function play(name)
+            local sound = sounds[name]
+            if sound and sound.Parent then
+                sound:Play()
+                game:GetService("Debris"):AddItem(sound, 8)
+            end
+        end
+
+        local random = Random.new(21)
+        local white = Color3.new(1, 1, 1)
+        local core = white:Lerp(accent, 0.12)
+        
+        local function path(from, to, depth, spread)
+            local points = { from, to }
+            for _ = 1, depth do
+                local refined = { points[1] }
+                for index = 1, #points - 1 do
+                    local a, b = points[index], points[index + 1]
+                    local normal = Vector2.new(a.Y - b.Y, b.X - a.X).Unit
+                    refined[#refined + 1] = (a + b) / 2 + normal * random:NextNumber(-spread, spread)
+                    refined[#refined + 1] = b
+                end
+                points, spread = refined, spread * 0.52
+            end
+            return points
+        end
+        local function segment(parent, a, b, thickness, color, transparency, zindex)
+            local delta, middle = b - a, (a + b) / 2
+            new("Frame", {
+                AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(middle.X, middle.Y),
+                Size = UDim2.fromOffset(delta.Magnitude + 0.8, thickness), Rotation = math.deg(math.atan2(delta.Y, delta.X)),
+                BackgroundColor3 = color, BackgroundTransparency = transparency, BorderSizePixel = 0, ZIndex = zindex,
+            }, parent)
+        end
+        local function draw(group, points, width, fade, halo)
+            for index = 1, #points - 1 do
+                local taper = 1 - 0.55 * (index - 1) / (#points - 1)
+                if halo then segment(group, points[index], points[index + 1], width * taper * 4.5, accent, 0.82 + fade * 0.1, 1) end
+                segment(group, points[index], points[index + 1], math.max(1, width * taper), core, fade, 2)
+            end
+        end
+        local function bolt(layer, from, to, width, fade, forks, depth, spread)
+            local group = new("Frame", { Name = "Bolt", BackgroundTransparency = 1, Size = UDim2.fromOffset(0, 0), Visible = false }, layer)
+            local points = path(from, to, depth, spread)
+            draw(group, points, width, fade, forks > 0)
+            for fork = 1, forks do
+                local start = points[math.floor(#points * (0.15 + 0.6 * fork / (forks + 1)))]
+                local side = fork % 2 == 0 and 1 or -1
+                local finish = start + Vector2.new(side * random:NextNumber(45, 110), random:NextNumber(50, 130))
+                draw(group, path(start, finish, 3, 20), width * 0.45, fade + 0.25, false)
+            end
+            table.insert(bolts, group)
+            return group
+        end
+        
+        local function strike(group, at, steps, sound)
+            later(duration * at, function()
+                for index, seconds in ipairs(steps) do
+                    later(seconds, function()
+                        
+                        if index == 1 then play(sound) end
+                        group.Visible = index % 2 == 1
+                    end)
+                end
+            end)
+        end
+        strike(bolt(layers[1], Vector2.new(-200, -430), Vector2.new(-135, 40), 1.6, 0.4, 2, 4, 50), 0.04, { 0, 0.08, 0.12, 0.16 }, "FarLeft")
+        strike(bolt(layers[1], Vector2.new(220, -420), Vector2.new(150, 20), 1.6, 0.4, 2, 4, 50), 0.11, { 0, 0.09 }, "FarRight")
+
+        
+        local eyeAt = eyeSpec and eyeSpec.Center
+        local target = eyeAt and Vector2.new((eyeAt.X - 0.5) * 260, (eyeAt.Y - 0.5) * 260) or Vector2.new(0, -15)
+        strike(bolt(layers[2], Vector2.new(35, -460), target, 4.5, 0, 3, 5, 60), strikeAt, { 0, 0.11, 0.15, 0.22, 0.25, 0.34 }, "Main")
+        for index, arc in ipairs({
+            { Vector2.new(-145, -45), Vector2.new(-80, 75) }, { Vector2.new(140, -75), Vector2.new(90, 60) },
+            { Vector2.new(-60, 112), Vector2.new(80, 108) },
+        }) do
+            strike(bolt(layers[2], arc[1], arc[2], 1.6, 0.1, 0, 3, 18), impact + 0.03 + index * 0.05, { 0, 0.05, 0.09, 0.13 }, "Arc" .. index)
+        end
+
+        local eye
+        if eyeSpec then
+            
+            local function layer(name, id, zindex)
+                return new("ImageLabel", {
+                    Name = name, Image = id, AnchorPoint = eyeAt, Position = UDim2.fromScale(eyeAt.X, eyeAt.Y),
+                    Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ImageTransparency = 1, ZIndex = zindex,
+                    ScaleType = Enum.ScaleType.Fit,
+                }, logo)
+            end
+            eye = { glow = layer("EyeGlow", eyeSpec.Glow, 3), glint = layer("Eye", eyeSpec.Image, 4) }
+        end
+
+        later(duration * 0.32, function()
+            state.EyeOpened = true
+            play("Awaken")
+            if not eye then return end
+            
+            tween(eye.glint, duration * 0.04, { ImageTransparency = 0.3 })
+            tween(eye.glow, duration * 0.04, { ImageTransparency = 0.65 })
+            later(duration * 0.055, function()
+                tween(eye.glint, duration * 0.025, { ImageTransparency = 0.8 })
+                tween(eye.glow, duration * 0.025, { ImageTransparency = 0.95 })
+            end)
+            later(duration * 0.09, function()
+                tween(eye.glint, duration * 0.04, { ImageTransparency = 0 })
+                tween(eye.glow, duration * 0.07, { ImageTransparency = 0, Size = UDim2.fromScale(1.04, 1.04) })
+            end)
+        end)
+
+        
+        image.ImageColor3 = Color3.fromHex("#2A0407")
+        later(duration * impact, function()
+            tween(backdrop, duration * 0.12, { BackgroundTransparency = 0.25 })
+            tween(image, duration * 0.16, { ImageColor3 = white }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+            if eye then
+                tween(eye.glow, duration * 0.22, { ImageTransparency = 1, Size = UDim2.fromScale(1.14, 1.14) })
+                
+                later(duration * 0.17, function() tween(eye.glint, duration * 0.08, { ImageTransparency = 1 }) end)
+            end
+        end)
+        awaken = eye
+
+        flash = new("Frame", {
+            Name = "Flash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = core,
+            BackgroundTransparency = 1, BorderSizePixel = 0, Active = false, ZIndex = 7,
+        }, holder)
+        
+        later(duration * strikeAt, function()
+            flash.BackgroundTransparency = 0.74
+            tween(flash, duration * 0.12, { BackgroundTransparency = 1 })
+            for index, offset in ipairs({ Vector2.new(9, 6), Vector2.new(-7, -5), Vector2.new(4, 2), Vector2.zero }) do
+                later((index - 1) * 0.045, function()
+                    tween(stage, 0.045, { Position = UDim2.new(0.5, offset.X, 0.5, offset.Y) }, Enum.EasingStyle.Linear)
+                end)
+            end
+        end)
+    end
     local function reflow()
         local size = holder.AbsoluteSize
         local width = math.max(1, math.min(520, size.X - 40))
@@ -29327,11 +30106,12 @@ function Intro.Start(window, config)
         local height = compact and 360 or 390
         local logoSize = math.min(compact and 220 or 260, width * 0.85)
         stage.Size = UDim2.fromOffset(width, height)
-        fit.Scale = math.min(1, math.max(1, size.Y - 40) / height)
+        fit.Scale = math.min(lightning and math.max(1.6, size.Y / 1000) or 1, math.max(1, size.Y - 40) / height, math.max(1, size.X - 40) / width)
         local y = compact and 128 or 143
         logo.Size = UDim2.fromOffset(logoSize, logoSize)
         logo.Position = UDim2.new(0.5, 0, 0, y)
         effects.Position = logo.Position
+        for _, layer in ipairs(layers) do layer.Position = logo.Position end
         effectFit.Scale = math.min(1, width / 360)
         titleClip.Position = UDim2.new(0, 16, 0, compact and 258 or 286)
         subtitle.Position = UDim2.new(0, 16, 0, compact and 312 or 344)
@@ -29342,16 +30122,16 @@ function Intro.Start(window, config)
         Gui = gui, Container = holder, Stage = stage, Card = stage, Backdrop = backdrop, Fit = fit,
         Title = title, Subtitle = subtitle, Logo = logo, Image = image, Monogram = fallback,
         Glow = glow, Slash = line, Diamond = diamond, Particles = particles,
-        Ring = ring, Orbit = dotOrbit, Scan = scan, Vignette = vignette,
+        Ring = ring, Orbit = dotOrbit, Scan = scan, Vignette = vignette, Bolts = bolts, Flash = flash, Sounds = sounds, Eye = awaken,
     }
-    tween(backdrop, duration * 0.18, { BackgroundTransparency = 0.3 })
-    tween(ringStroke, duration * 0.3, { Transparency = 0.55 })
+    tween(backdrop, duration * 0.18, { BackgroundTransparency = lightning and 0.07 or 0.3 })
+    if not lightning then tween(ringStroke, duration * 0.3, { Transparency = 0.55 }) end
     tween(dotOrbit, duration * 1.4, { Rotation = 200 }, Enum.EasingStyle.Linear)
-    later(duration * 0.22, function()
+    if not lightning then later(duration * 0.22, function()
         tween(scan, duration * 0.05, { BackgroundTransparency = 0.15 })
         tween(scan, duration * 0.55, { Position = UDim2.new(0.5, 0, 1, 30), BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
-    end)
-    later(duration * 0.3, function()
+    end) end
+    if not lightning then later(duration * 0.3, function()
         local wave = new("Frame", {
             Name = "Shockwave", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
             Size = UDim2.fromOffset(120, 120), BackgroundTransparency = 1,
@@ -29360,14 +30140,16 @@ function Intro.Start(window, config)
         local waveStroke = new("UIStroke", { Color = light, Thickness = 2, Transparency = 0.25 }, wave)
         tween(wave, duration * 0.5, { Size = UDim2.fromOffset(440, 440) })
         tween(waveStroke, duration * 0.5, { Transparency = 1 })
-    end)
+    end) end
     tween(line, duration * 0.16, { Size = UDim2.fromOffset(310, 2) }, Enum.EasingStyle.Exponential)
     tween(slashGlow, duration * 0.16, { Size = UDim2.fromOffset(310, 12) }, Enum.EasingStyle.Exponential)
-    later(duration * 0.15, function()
+    later(duration * impact, function()
         state.Phase = "reveal"
         revealStarted = true
-        fallback.Visible = not logoReady
-        tween(logoScale, duration * 0.28, { Scale = 1 }, Enum.EasingStyle.Back)
+        
+        local useText = image.Image == "" or state.AssetStatus == "Failure"
+        fallback.Visible = useText and not logoReady
+        tween(logoScale, duration * (lightning and 0.24 or 0.28), { Scale = 1 }, lightning and Enum.EasingStyle.Quint or Enum.EasingStyle.Back)
         tween(logo, duration * 0.28, { Rotation = 0 })
         if image.Image ~= "" then
             tween(image, duration * 0.16, { ImageTransparency = 0 })
@@ -29379,28 +30161,29 @@ function Intro.Start(window, config)
                 end
             end))
         end
-        if not logoReady then tween(fallback, duration * 0.16, { TextTransparency = 0 }) end
-        if logoReady then
+        if fallback.Visible then tween(fallback, duration * 0.16, { TextTransparency = 0 }) end
+        if logoReady and not lightning then
             tween(echo, duration * 0.1, { ImageTransparency = 0.6 })
             later(duration * 0.13, function() tween(echo, duration * 0.18, { ImageTransparency = 1, Position = UDim2.fromOffset(0, 0) }) end)
         end
         tween(line, duration * 0.2, { Size = UDim2.fromOffset(410, 1), BackgroundTransparency = 1 })
         tween(slashGlow, duration * 0.2, { BackgroundTransparency = 1 })
         tween(diamond, duration * 0.45, { Rotation = 45, Size = UDim2.fromOffset(195, 195) })
-        tween(diamondStroke, duration * 0.2, { Transparency = 0.55 })
+        if not lightning then tween(diamondStroke, duration * 0.2, { Transparency = 0.55 }) end
         tween(diamondGradient, duration * 0.6, { Rotation = 150 })
     end)
-    later(duration * 0.32, function()
+    later(when(0.32, 0.62), function()
         tween(title, duration * 0.18, { TextTransparency = 0, Position = UDim2.fromOffset(0, 0) })
     end)
-    later(duration * 0.44, function()
+    later(when(0.44, 0.68), function()
         tween(subtitle, duration * 0.15, { TextTransparency = 0.05 })
         tween(footer, duration * 0.15, { Size = UDim2.fromOffset(50, 2), BackgroundTransparency = 0.1 })
     end)
-    later(duration * 0.62, function() state.Phase = "hold" end)
-    later(duration * 0.82, function()
+    later(when(0.62, 0.76), function() state.Phase = "hold" end)
+    later(when(0.82, 0.84), function()
         state.Phase = "exit"
         for _, animation in ipairs(tweens) do animation:Cancel() end
+        for _, layer in ipairs(layers) do layer:Destroy() end
         state.Revealed = true
         window.IntroPlaying = false
         window:Open()
@@ -29417,7 +30200,7 @@ function Intro.Start(window, config)
 end
 
 return Intro
-end function __DARKLUA_BUNDLE_MODULES.O()
+end function __DARKLUA_BUNDLE_MODULES.R()
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local HttpService = game:GetService("HttpService")
 local Storage = __DARKLUA_BUNDLE_MODULES.load('i')
@@ -29582,6 +30365,12 @@ function ConfigManager:CreateConfig(configFilename)
             end
         end
         
+        for name, data in next, (Window.PendingConfigData or {}) do
+            if saveData.__elements[name] == nil then
+                saveData.__elements[name] = data
+            end
+        end
+
         local jsonData = HttpService:JSONEncode(saveData)
         if writefile then 
             writefile(ConfigModule.Path, jsonData)
@@ -29622,8 +30411,12 @@ function ConfigManager:CreateConfig(configFilename)
             end
         end
         
+        
+        Window.PendingConfigData = {}
         for name, data in next, (loadData.__elements or {}) do
-            if ConfigModule.Elements[name] and ConfigManager.Parser[data.__type] then
+            if not ConfigModule.Elements[name] then
+                Window.PendingConfigData[name] = data
+            elseif ConfigManager.Parser[data.__type] then
                 task.spawn(function()
                     ConfigManager.Parser[data.__type].Load(ConfigModule.Elements[name], data)
                 end)
@@ -29725,7 +30518,7 @@ function ConfigManager:GetConfig(configName)
 end
 
 return ConfigManager
-end function __DARKLUA_BUNDLE_MODULES.P()
+end function __DARKLUA_BUNDLE_MODULES.S()
 local OpenButton = {}
 
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
@@ -29733,6 +30526,8 @@ local New = Creator.New
 local Tween = Creator.Tween
 
 local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local Stats = game:GetService("Stats")
 
 
 function OpenButton.New(Window)
@@ -29757,6 +30552,9 @@ function OpenButton.New(Window)
     local Title = New("TextLabel", {
         Text = Window.Title,
         TextSize = 17,
+        ThemeTag = {
+            TextColor3 = "Text",
+        },
         FontFace = Font.new(Creator.Font, Enum.FontWeight.Medium),
         BackgroundTransparency = 1,
         AutomaticSize = "XY",
@@ -29785,8 +30583,10 @@ function OpenButton.New(Window)
         Size = UDim2.new(0,1,1,0),
         Position = UDim2.new(0,20+16,0.5,0),
         AnchorPoint = Vector2.new(0,0.5),
-        BackgroundColor3 = Color3.new(1,1,1),
-        BackgroundTransparency = .9,
+        BackgroundTransparency = .85,
+        ThemeTag = {
+            BackgroundColor3 = "Text",
+        },
     })
 
     local Container = New("Frame", {
@@ -29803,9 +30603,11 @@ function OpenButton.New(Window)
         AutomaticSize = "X",
         Parent = Container,
         Active = false,
-        BackgroundTransparency = .25,
+        BackgroundTransparency = .05,
         ZIndex = 99,
-        BackgroundColor3 = Color3.new(0,0,0),
+        ThemeTag = {
+            BackgroundColor3 = "WindowBackground",
+        },
     }, {
         
         
@@ -29816,12 +30618,10 @@ function OpenButton.New(Window)
         New("UIStroke", {
             Thickness = 1,
             ApplyStrokeMode = "Border",
-            Color = Color3.new(1,1,1),
             Transparency = 0,
-        }, {
-            New("UIGradient", {
-                Color = ColorSequence.new(Color3.fromHex("40c9ff"), Color3.fromHex("e81cff"))
-            })
+            ThemeTag = {
+                Color = "Button",
+            },
         }),
         Drag,
         Divider,
@@ -29879,7 +30679,7 @@ function OpenButton.New(Window)
                 true,
                 Window.IconThemed
             )
-            Icon.Size = UDim2.new(0,22,0,22)
+            Icon.Size = UDim2.new(0,32,0,32)
             Icon.LayoutOrder = -1
             Icon.Parent = OpenButtonMain.Button.TextButton
         end
@@ -29905,7 +30705,73 @@ function OpenButton.New(Window)
         Tween(Button.TextButton, .1, {BackgroundTransparency = 1}):Play()
     end)
     
-    local DragModule = Creator.Drag(Container)
+    
+    
+    local StatsText = New("TextLabel", {
+        Text = "-- FPS  •  -- ms",
+        TextSize = 12,
+        FontFace = Font.new(Creator.Font, Enum.FontWeight.Medium),
+        BackgroundTransparency = 1,
+        AutomaticSize = "XY",
+        ThemeTag = {
+            TextColor3 = "Text",
+        },
+    })
+    local StatsChip = New("Frame", {
+        Name = "Stats",
+        AnchorPoint = Vector2.new(0.5,0),
+        Position = UDim2.new(0.5,0,1,4),
+        Size = UDim2.new(0,0,0,20),
+        AutomaticSize = "X",
+        BackgroundTransparency = .05,
+        Parent = Container,
+        ThemeTag = {
+            BackgroundColor3 = "WindowBackground",
+        },
+    }, {
+        New("UICorner", {
+            CornerRadius = UDim.new(0,8)
+        }),
+        New("UIStroke", {
+            Thickness = 1,
+            Transparency = .5,
+            ThemeTag = {
+                Color = "Button",
+            },
+        }),
+        New("UIPadding", {
+            PaddingLeft = UDim.new(0,9),
+            PaddingRight = UDim.new(0,9),
+        }),
+        New("UIListLayout", {
+            FillDirection = "Horizontal",
+            VerticalAlignment = "Center",
+        }),
+        StatsText,
+    })
+
+    local elapsed, frames = 0, 0
+    local function showStats(fps)
+        local ok, ping = pcall(function() return Stats.Network.ServerStatsItem["Data Ping"]:GetValue() end)
+        StatsText.Text = string.format("%s FPS  •  %s ms", fps and tostring(math.floor(fps + .5)) or "--", ok and tostring(math.floor(ping + .5)) or "--")
+    end
+    
+    Creator.AddSignal(RunService.RenderStepped, function(dt)
+        if not Container.Visible then
+            elapsed, frames = 0, 0
+            return
+        end
+        elapsed += dt
+        frames += 1
+        if elapsed >= 1 then
+            showStats(frames / elapsed)
+            elapsed, frames = 0, 0
+        end
+    end)
+
+    
+    
+    local DragModule = Creator.Drag(Container, { Button, StatsChip })
     
     
     function OpenButtonMain:Visible(v)
@@ -29923,8 +30789,7 @@ function OpenButton.New(Window)
             OnlyMobile = OpenButtonConfig.OnlyMobile,
             CornerRadius = OpenButtonConfig.CornerRadius or UDim.new(1, 0),
             StrokeThickness = OpenButtonConfig.StrokeThickness or 2,
-            Color = OpenButtonConfig.Color 
-                or ColorSequence.new(Color3.fromHex("40c9ff"), Color3.fromHex("e81cff")),
+            Color = OpenButtonConfig.Color,
         }
         
         
@@ -29980,7 +30845,13 @@ function OpenButton.New(Window)
             OpenButtonMain:SetIcon(OpenButtonModule.Icon)
         end
 
-        Button.UIStroke.UIGradient.Color = OpenButtonModule.Color
+        
+        if OpenButtonModule.Color then
+            local gradient = Button.UIStroke:FindFirstChildOfClass("UIGradient") or New("UIGradient", { Parent = Button.UIStroke })
+            gradient.Color = OpenButtonModule.Color
+            Creator.Objects[Button.UIStroke] = nil
+            Button.UIStroke.Color = Color3.new(1, 1, 1)
+        end
         if Glow then
             Glow.UIGradient.Color = OpenButtonModule.Color
         end
@@ -29995,7 +30866,7 @@ end
 
 
 
-return OpenButton end function __DARKLUA_BUNDLE_MODULES.Q()
+return OpenButton end function __DARKLUA_BUNDLE_MODULES.T()
 local SectionState = {}
 
 local function segment(value)
@@ -30036,7 +30907,7 @@ function SectionState.Bind(window, controller, config, parent, kind)
 end
 
 return SectionState
-end function __DARKLUA_BUNDLE_MODULES.R()
+end function __DARKLUA_BUNDLE_MODULES.U()
 local ToolTip = {}
 
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
@@ -30177,7 +31048,7 @@ end
 
 
 
-return ToolTip end function __DARKLUA_BUNDLE_MODULES.S()
+return ToolTip end function __DARKLUA_BUNDLE_MODULES.V()
 local Text = __DARKLUA_BUNDLE_MODULES.load('a')
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local New = Creator.New
@@ -30864,13 +31735,13 @@ return function(Config)
     
     return Element
 end
-end function __DARKLUA_BUNDLE_MODULES.T()
+end function __DARKLUA_BUNDLE_MODULES.W()
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local New = Creator.New
 
 local Element = {}
 
-local CreateButton = __DARKLUA_BUNDLE_MODULES.load('x').New
+local CreateButton = __DARKLUA_BUNDLE_MODULES.load('A').New
 
 function Element:New(ElementConfig)
     ElementConfig.Hover = false  
@@ -30884,7 +31755,7 @@ function Element:New(ElementConfig)
         
         Locked = ElementConfig.Locked or false,  
     }  
-    local Paragraph = __DARKLUA_BUNDLE_MODULES.load('S')(ElementConfig)  
+    local Paragraph = __DARKLUA_BUNDLE_MODULES.load('V')(ElementConfig)  
       
     ParagraphModule.ParagraphFrame = Paragraph  
     if ElementConfig.Buttons and #ElementConfig.Buttons > 0 then  
@@ -30912,7 +31783,7 @@ function Element:New(ElementConfig)
     
 end
 
-return Element end function __DARKLUA_BUNDLE_MODULES.U()
+return Element end function __DARKLUA_BUNDLE_MODULES.X()
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local New = Creator.New
 
@@ -30951,7 +31822,7 @@ function Element:New(Config)
         Parent = slot,
     })
     
-    Button.ButtonFrame = __DARKLUA_BUNDLE_MODULES.load('S')({
+    Button.ButtonFrame = __DARKLUA_BUNDLE_MODULES.load('V')({
         Title = Button.Title,
         Desc = Button.Desc,
         Parent = slot,
@@ -31079,7 +31950,7 @@ function Element:New(Config)
     return Button.__type, Button
 end
 
-return Element end function __DARKLUA_BUNDLE_MODULES.V()
+return Element end function __DARKLUA_BUNDLE_MODULES.Y()
 local Toggle = {}
 
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
@@ -31207,7 +32078,7 @@ function Toggle.New(Value, Icon, Parent, Callback)
 end
 
 
-return Toggle end function __DARKLUA_BUNDLE_MODULES.W()
+return Toggle end function __DARKLUA_BUNDLE_MODULES.Z()
 local Checkbox = {}
 
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
@@ -31301,13 +32172,13 @@ function Checkbox.New(Value, Icon, Parent, Callback)
 end
 
 
-return Checkbox end function __DARKLUA_BUNDLE_MODULES.X()
+return Checkbox end function __DARKLUA_BUNDLE_MODULES._()
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local New = Creator.New
 local Tween = Creator.Tween
 
-local CreateToggle = __DARKLUA_BUNDLE_MODULES.load('V').New
-local CreateCheckbox = __DARKLUA_BUNDLE_MODULES.load('W').New
+local CreateToggle = __DARKLUA_BUNDLE_MODULES.load('Y').New
+local CreateCheckbox = __DARKLUA_BUNDLE_MODULES.load('Z').New
 
 local Element = {}
 
@@ -31323,7 +32194,7 @@ function Element:New(Config)
         Callback = Config.Callback or function() end,
         UIElements = {}
     }
-    Toggle.ToggleFrame = __DARKLUA_BUNDLE_MODULES.load('S')({
+    Toggle.ToggleFrame = __DARKLUA_BUNDLE_MODULES.load('V')({
         Title = Toggle.Title,
         Desc = Toggle.Desc,
         
@@ -31394,7 +32265,7 @@ function Element:New(Config)
     return Toggle.__type, Toggle
 end
 
-return Element end function __DARKLUA_BUNDLE_MODULES.Y()
+return Element end function __DARKLUA_BUNDLE_MODULES.aa()
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local New = Creator.New
 local Tween = Creator.Tween
@@ -31445,14 +32316,10 @@ function Element:New(Config)
     end
     
     local function CalculateValue(rawValue)
-        if IsFloat then
-            return math.floor(rawValue / Slider.Step + 0.5) * Slider.Step
-        else
-            return math.floor(rawValue / Slider.Step + 0.5) * Slider.Step
-        end
+        return math.floor(rawValue / Slider.Step + 0.5) * Slider.Step
     end
     
-    Slider.SliderFrame = __DARKLUA_BUNDLE_MODULES.load('S')({
+    Slider.SliderFrame = __DARKLUA_BUNDLE_MODULES.load('V')({
         Title = Slider.Title,
         Desc = Slider.Desc,
         Parent = Config.Parent,
@@ -31668,11 +32535,11 @@ function Element:New(Config)
 end
 
 return Element
-end function __DARKLUA_BUNDLE_MODULES.Z()
+end function __DARKLUA_BUNDLE_MODULES.ab()
 local UserInputService = game:GetService("UserInputService")
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local New = Creator.New
-local CreateLabel = __DARKLUA_BUNDLE_MODULES.load('K').New
+local CreateLabel = __DARKLUA_BUNDLE_MODULES.load('N').New
 
 local Element = { UICorner = 6, UIPadding = 8 }
 
@@ -31690,7 +32557,7 @@ function Element:New(Config)
     }
     local CanCallback = true
     local PendingKey
-    Keybind.KeybindFrame = __DARKLUA_BUNDLE_MODULES.load('S')({
+    Keybind.KeybindFrame = __DARKLUA_BUNDLE_MODULES.load('V')({
         Title = Keybind.Title, Desc = Keybind.Desc, Parent = Config.Parent,
         TextOffset = 85, Hover = Keybind.CanChange, Tab = Config.Tab,
         Index = Config.Index, Window = Config.Window, ElementTable = Keybind,
@@ -31778,7 +32645,7 @@ function Element:New(Config)
 end
 
 return Element
-end function __DARKLUA_BUNDLE_MODULES._()
+end function __DARKLUA_BUNDLE_MODULES.ac()
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local New = Creator.New
 local Tween = Creator.Tween
@@ -31789,8 +32656,8 @@ local Element = {
 }
 
 
-local CreateButton = __DARKLUA_BUNDLE_MODULES.load('x').New
-local CreateInput = __DARKLUA_BUNDLE_MODULES.load('y').New
+local CreateButton = __DARKLUA_BUNDLE_MODULES.load('A').New
+local CreateInput = __DARKLUA_BUNDLE_MODULES.load('B').New
 
 function Element:New(Config)
     local Input = {
@@ -31811,7 +32678,7 @@ function Element:New(Config)
     
     local CanCallback = true
 
-    Input.InputFrame = __DARKLUA_BUNDLE_MODULES.load('S')({
+    Input.InputFrame = __DARKLUA_BUNDLE_MODULES.load('V')({
         Title = Input.Title,
         Desc = Input.Desc,
         Parent = Config.Parent,
@@ -31890,23 +32757,23 @@ function Element:New(Config)
 end
 
 return Element
-end function __DARKLUA_BUNDLE_MODULES.aa()
+end function __DARKLUA_BUNDLE_MODULES.ad()
 local DropdownMenu = {}
 
 local UserInputService = game:GetService("UserInputService")
 local Mouse = game:GetService("Players").LocalPlayer:GetMouse()
-local Camera = game:GetService("Workspace").CurrentCamera
+local function viewportHeight()
+    return workspace.CurrentCamera.ViewportSize.Y
+end
 
-local CurrentCamera = workspace.CurrentCamera
-
-local CreateInput = __DARKLUA_BUNDLE_MODULES.load('y').New
+local CreateInput = __DARKLUA_BUNDLE_MODULES.load('B').New
 
 
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local New = Creator.New
 local Tween = Creator.Tween
 
-function DropdownMenu.New(Config, Dropdown, Element, CanCallback, Type)
+function DropdownMenu.New(Config, Dropdown, Element)
     local DropdownModule = {}
     local optionLocks = {}
     if type(Config.LockOption) == "table" then
@@ -32040,7 +32907,7 @@ function DropdownMenu.New(Config, Dropdown, Element, CanCallback, Type)
 
     local function RecalculateListSize()
         if not GetScrollingFrame() then return end
-        local MaxHeight = CurrentCamera.ViewportSize.Y * 0.6
+        local MaxHeight = viewportHeight() * 0.6
             
         local ContentY = Dropdown.UIElements.UIListLayout.AbsoluteContentSize.Y 
         local SearchBarOffset = Dropdown.SearchBarEnabled and (Element.SearchBarHeight + (Element.MenuPadding*3)) or (Element.MenuPadding*2)
@@ -32064,7 +32931,7 @@ function DropdownMenu.New(Config, Dropdown, Element, CanCallback, Type)
         local button = Dropdown.UIElements.Dropdown
         local menu = Dropdown.UIElements.MenuCanvas
         
-        local availableSpaceBelow = Camera.ViewportSize.Y - (button.AbsolutePosition.Y + button.AbsoluteSize.Y) - Element.MenuPadding - 54
+        local availableSpaceBelow = viewportHeight() - (button.AbsolutePosition.Y + button.AbsoluteSize.Y) - Element.MenuPadding - 54
         local requiredSpace = menu.AbsoluteSize.Y + Element.MenuPadding
         
         local offset = -54 
@@ -32288,7 +33155,7 @@ function DropdownMenu.New(Config, Dropdown, Element, CanCallback, Type)
             
             
             Creator.AddSignal(TabMain.UIElements.TabItem.MouseButton1Click, function()
-                if Type == "Dropdown" and not TabMain.Locked then
+                if not TabMain.Locked then
                     if Dropdown.Multi then
                         if not TabMain.Selected then
                             TabMain.Selected = true
@@ -32393,32 +33260,30 @@ function DropdownMenu.New(Config, Dropdown, Element, CanCallback, Type)
     
     function DropdownModule:Open()
         if not GetScrollingFrame() then return false end
-        if CanCallback then
-            Dropdown.UIElements.Menu.Visible = true
-            Dropdown.UIElements.MenuCanvas.Visible = true
-            Dropdown.UIElements.MenuCanvas.Active = true
-            Dropdown.UIElements.Menu.Size = UDim2.new(
+        Dropdown.UIElements.Menu.Visible = true
+        Dropdown.UIElements.MenuCanvas.Visible = true
+        Dropdown.UIElements.MenuCanvas.Active = true
+        Dropdown.UIElements.Menu.Size = UDim2.new(
+            1, 0,
+            0, 0
+        )
+        Tween(Dropdown.UIElements.Menu, 0.1, {
+            Size = UDim2.new(
                 1, 0,
-                0, 0
-            )
-            Tween(Dropdown.UIElements.Menu, 0.1, {
-                Size = UDim2.new(
-                    1, 0,
-                    1, 0
-                ),
-                ImageTransparency = 0.05
-            }, Enum.EasingStyle.Quart, Enum.EasingDirection.Out):Play()
-            
-            task.spawn(function()
-                task.wait(.1)
-                Dropdown.Opened = true
-            end)
-            
-            
-            
-            
-            UpdatePosition()
-        end
+                1, 0
+            ),
+            ImageTransparency = 0.05
+        }, Enum.EasingStyle.Quart, Enum.EasingDirection.Out):Play()
+        
+        task.spawn(function()
+            task.wait(.1)
+            Dropdown.Opened = true
+        end)
+        
+        
+        
+        
+        UpdatePosition()
     end
     function DropdownModule:Close()
         if not GetScrollingFrame() then return false end
@@ -32487,20 +33352,14 @@ end
 
 
 return DropdownMenu
-end function __DARKLUA_BUNDLE_MODULES.ab()
-local UserInputService = game:GetService("UserInputService")
-local Mouse = game:GetService("Players").LocalPlayer:GetMouse()
-local Camera = game:GetService("Workspace").CurrentCamera
-
+end function __DARKLUA_BUNDLE_MODULES.ae()
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local New = Creator.New
 local Tween = Creator.Tween
 
-local CreateLabel = __DARKLUA_BUNDLE_MODULES.load('K').New
-local CreateInput = __DARKLUA_BUNDLE_MODULES.load('y').New
-local CreateDropdown = __DARKLUA_BUNDLE_MODULES.load('aa').New
+local CreateLabel = __DARKLUA_BUNDLE_MODULES.load('N').New
+local CreateDropdown = __DARKLUA_BUNDLE_MODULES.load('ad').New
 
-local CurrentCamera = workspace.CurrentCamera
 
 local Element = {
     UICorner = 10,
@@ -32539,9 +33398,8 @@ function Element:New(Config)
         Dropdown.Value = {}
     end
     
-    local CanCallback = true
     
-    Dropdown.DropdownFrame = __DARKLUA_BUNDLE_MODULES.load('S')({
+    Dropdown.DropdownFrame = __DARKLUA_BUNDLE_MODULES.load('V')({
         Title = Dropdown.Title,
         Desc = Dropdown.Desc,
         Parent = Config.Parent,
@@ -32585,7 +33443,7 @@ function Element:New(Config)
     })
     
     
-    Dropdown.DropdownMenu = CreateDropdown(Config, Dropdown, Element, CanCallback, "Dropdown")
+    Dropdown.DropdownMenu = CreateDropdown(Config, Dropdown, Element)
     
     Dropdown.Display = Dropdown.DropdownMenu.Display
     Dropdown.Refresh = Dropdown.DropdownMenu.Refresh
@@ -32597,12 +33455,10 @@ function Element:New(Config)
     function Dropdown:Lock(message)
         local lockText = type(message) == "string" and message or (type(Dropdown.Locked) == "string" and Dropdown.Locked or nil)
         Dropdown.Locked = true
-        CanCallback = false
         return Dropdown.DropdownFrame:Lock(lockText)
     end
     function Dropdown:Unlock()
         Dropdown.Locked = false
-        CanCallback = true
         return Dropdown.DropdownFrame:Unlock()
     end
     
@@ -32614,7 +33470,7 @@ function Element:New(Config)
     return Dropdown.__type, Dropdown
 end
 
-return Element end function __DARKLUA_BUNDLE_MODULES.ac()
+return Element end function __DARKLUA_BUNDLE_MODULES.af()
 
 
 
@@ -32786,14 +33642,14 @@ function highlighter.run(source)
 	return table.concat(highlighted)
 end
 
-return highlighter end function __DARKLUA_BUNDLE_MODULES.ad()
+return highlighter end function __DARKLUA_BUNDLE_MODULES.ag()
 local Code = {}
 
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local New = Creator.New
 local Tween = Creator.Tween
 
-local Highlighter = __DARKLUA_BUNDLE_MODULES.load('ac')
+local Highlighter = __DARKLUA_BUNDLE_MODULES.load('af')
 
 function Code.New(Code, Title, Parent, Callback, UIScale)
     local CodeModule = {
@@ -32997,12 +33853,12 @@ end
 
 
 return Code
-end function __DARKLUA_BUNDLE_MODULES.ae()
+end function __DARKLUA_BUNDLE_MODULES.ah()
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local New = Creator.New
 
 
-local CodeComponent = __DARKLUA_BUNDLE_MODULES.load('ad')
+local CodeComponent = __DARKLUA_BUNDLE_MODULES.load('ag')
 
 local Element = {}
 
@@ -33059,7 +33915,7 @@ function Element:New(Config)
     return Code.__type, Code
 end
 
-return Element end function __DARKLUA_BUNDLE_MODULES.af()
+return Element end function __DARKLUA_BUNDLE_MODULES.ai()
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local New = Creator.New
 local Tween = Creator.Tween
@@ -33073,8 +33929,8 @@ local RenderStepped = RunService.RenderStepped
 local LocalPlayer = Players.LocalPlayer
 local Mouse = LocalPlayer:GetMouse()
 
-local CreateButton = __DARKLUA_BUNDLE_MODULES.load('x').New
-local CreateInput = __DARKLUA_BUNDLE_MODULES.load('y').New
+local CreateButton = __DARKLUA_BUNDLE_MODULES.load('A').New
+local CreateInput = __DARKLUA_BUNDLE_MODULES.load('B').New
 
 local Element = {
     UICorner = 8,
@@ -33103,7 +33959,7 @@ function Element:Colorpicker(Config, Window, OnApply)
 
 	Colorpicker:SetHSVFromRGB(Colorpicker.Default)
     
-    local ColorpickerModule = __DARKLUA_BUNDLE_MODULES.load('z').Init(Window)
+    local ColorpickerModule = __DARKLUA_BUNDLE_MODULES.load('C').Init(Window)
     local ColorpickerFrame = ColorpickerModule.Create()
     
     Colorpicker.ColorpickerFrame = ColorpickerFrame
@@ -33707,7 +34563,7 @@ function Element:New(Config)
     
     if Config.Window.NewElements then Element.UICorner = 14 end
     
-    Colorpicker.ColorpickerFrame = __DARKLUA_BUNDLE_MODULES.load('S')({
+    Colorpicker.ColorpickerFrame = __DARKLUA_BUNDLE_MODULES.load('V')({
         Title = Colorpicker.Title,
         Desc = Colorpicker.Desc,
         Parent = Config.Parent,
@@ -33778,9 +34634,9 @@ function Element:New(Config)
     return Colorpicker.__type, Colorpicker
 end
 
-return Element end function __DARKLUA_BUNDLE_MODULES.ag()
+return Element end function __DARKLUA_BUNDLE_MODULES.aj()
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
-local SectionState = __DARKLUA_BUNDLE_MODULES.load('Q')
+local SectionState = __DARKLUA_BUNDLE_MODULES.load('T')
 local New = Creator.New
 local Tween = Creator.Tween
 
@@ -34313,7 +35169,6 @@ function Element:New(Config)
             Main.AutomaticSize = "None"
             Main.Top.Size = UDim2.new(1, 0, 0, Section.HeaderSize)
             Main.Top.AutomaticSize = "None"
-            Main.Content.Visible = true
             ChevronIconFrame.Visible = true
             ChevronIconFrame.ImageLabel.Rotation = Section.Opened and 180 or 0
             UpdateTitleSize()
@@ -34349,17 +35204,26 @@ function Element:New(Config)
     
     function Section:RefreshLayout(animate)
         if destroyed or Config.Window.Destroyed or not Section.Expandable then return end
-        Main.Content.Visible = true
+        
+        if Section.Opened then Main.Content.Visible = true end
         local scale = Config.Window.GetUIScale and Config.Window:GetUIScale() or Config.UIScale or 1
         local height = Section.HeaderSize + (Section.Opened and Main.Content.AbsoluteSize.Y / math.max(0.01, scale) or 0)
         if sizeTween then sizeTween:Cancel(); sizeTween = nil end
         if animate then
-            sizeTween = Tween(Main, Section.Opened and 0.33 or 0.26, {
+            local tween = Tween(Main, Section.Opened and 0.33 or 0.26, {
                 Size = UDim2.new(1, 0, 0, height)
             }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-            sizeTween:Play()
+            sizeTween = tween
+            
+            tween.Completed:Connect(function()
+                if sizeTween == tween and not destroyed and not Section.Opened then
+                    Main.Content.Visible = false
+                end
+            end)
+            tween:Play()
         else
             Main.Size = UDim2.new(1, 0, 0, height)
+            if not Section.Opened then Main.Content.Visible = false end
         end
     end
 
@@ -34408,7 +35272,7 @@ function Element:New(Config)
     return Section.__type, Section
 end
 
-return Element end function __DARKLUA_BUNDLE_MODULES.ah()
+return Element end function __DARKLUA_BUNDLE_MODULES.ak()
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local New = Creator.New
 
@@ -34435,7 +35299,7 @@ function Element:New(Config)
     return "Divider", { __type = "Divider", ElementFrame = MainDivider }
 end
 
-return Element end function __DARKLUA_BUNDLE_MODULES.ai()
+return Element end function __DARKLUA_BUNDLE_MODULES.al()
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local New = Creator.New
 
@@ -34451,7 +35315,7 @@ function Element:New(Config)
     return "Space", { __type = "Space", ElementFrame = MainSpace}
 end
 
-return Element end function __DARKLUA_BUNDLE_MODULES.aj()
+return Element end function __DARKLUA_BUNDLE_MODULES.am()
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local New = Creator.New
 
@@ -34518,7 +35382,7 @@ function Element:New(Config)
     return ImageModule.__type, ImageModule
 end
 
-return Element end function __DARKLUA_BUNDLE_MODULES.ak()
+return Element end function __DARKLUA_BUNDLE_MODULES.an()
 local Text = __DARKLUA_BUNDLE_MODULES.load('a')
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local New = Creator.New
@@ -34893,7 +35757,7 @@ function Element:New(Config)
 end
 
 return Element
-end function __DARKLUA_BUNDLE_MODULES.al()
+end function __DARKLUA_BUNDLE_MODULES.ao()
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local New = Creator.New
 
@@ -35223,24 +36087,24 @@ function Element:New(Config)
 end
 
 return Element
-end function __DARKLUA_BUNDLE_MODULES.am()
+end function __DARKLUA_BUNDLE_MODULES.ap()
 return {
     Elements = {
-        Paragraph   = __DARKLUA_BUNDLE_MODULES.load('T'),
-        Button      = __DARKLUA_BUNDLE_MODULES.load('U'),
-        Toggle      = __DARKLUA_BUNDLE_MODULES.load('X'),
-        Slider      = __DARKLUA_BUNDLE_MODULES.load('Y'),
-        Keybind     = __DARKLUA_BUNDLE_MODULES.load('Z'),
-        Input       = __DARKLUA_BUNDLE_MODULES.load('_'),
-        Dropdown    = __DARKLUA_BUNDLE_MODULES.load('ab'),
-        Code        = __DARKLUA_BUNDLE_MODULES.load('ae'),
-        Colorpicker = __DARKLUA_BUNDLE_MODULES.load('af'),
-        Section     = __DARKLUA_BUNDLE_MODULES.load('ag'),
-        Divider     = __DARKLUA_BUNDLE_MODULES.load('ah'),
-        Space       = __DARKLUA_BUNDLE_MODULES.load('ai'),
-        Image       = __DARKLUA_BUNDLE_MODULES.load('aj'),
-        Header      = __DARKLUA_BUNDLE_MODULES.load('ak'),
-        QuickAccess = __DARKLUA_BUNDLE_MODULES.load('al'),
+        Paragraph   = __DARKLUA_BUNDLE_MODULES.load('W'),
+        Button      = __DARKLUA_BUNDLE_MODULES.load('X'),
+        Toggle      = __DARKLUA_BUNDLE_MODULES.load('_'),
+        Slider      = __DARKLUA_BUNDLE_MODULES.load('aa'),
+        Keybind     = __DARKLUA_BUNDLE_MODULES.load('ab'),
+        Input       = __DARKLUA_BUNDLE_MODULES.load('ac'),
+        Dropdown    = __DARKLUA_BUNDLE_MODULES.load('ae'),
+        Code        = __DARKLUA_BUNDLE_MODULES.load('ah'),
+        Colorpicker = __DARKLUA_BUNDLE_MODULES.load('ai'),
+        Section     = __DARKLUA_BUNDLE_MODULES.load('aj'),
+        Divider     = __DARKLUA_BUNDLE_MODULES.load('ak'),
+        Space       = __DARKLUA_BUNDLE_MODULES.load('al'),
+        Image       = __DARKLUA_BUNDLE_MODULES.load('am'),
+        Header      = __DARKLUA_BUNDLE_MODULES.load('an'),
+        QuickAccess = __DARKLUA_BUNDLE_MODULES.load('ao'),
     },
     Load = function(tbl, Container, Elements, Window, WindUI, OnElementCreateFunction, ElementsModule, UIScale, Tab)
         for name, module in next, Elements do
@@ -35384,7 +36248,7 @@ return {
     end,
     
 }
-end function __DARKLUA_BUNDLE_MODULES.an()
+end function __DARKLUA_BUNDLE_MODULES.aq()
 local HttpService = game:GetService("HttpService")
 local Storage = __DARKLUA_BUNDLE_MODULES.load('i')
 local Text = __DARKLUA_BUNDLE_MODULES.load('a')
@@ -35512,17 +36376,17 @@ return function(tab, window, options)
     controller:Refresh()
     return controller
 end
-end function __DARKLUA_BUNDLE_MODULES.ao()
+end function __DARKLUA_BUNDLE_MODULES.ar()
 local UserInputService = game:GetService("UserInputService")
 local Mouse = game.Players.LocalPlayer:GetMouse()
 
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
-local SectionState = __DARKLUA_BUNDLE_MODULES.load('Q')
+local SectionState = __DARKLUA_BUNDLE_MODULES.load('T')
 local New = Creator.New
 local Tween = Creator.Tween
 
-local CreateToolTip = __DARKLUA_BUNDLE_MODULES.load('R').New
-local CreateScrollSlider = __DARKLUA_BUNDLE_MODULES.load('L').New
+local CreateToolTip = __DARKLUA_BUNDLE_MODULES.load('U').New
+local CreateScrollSlider = __DARKLUA_BUNDLE_MODULES.load('O').New
 
 
 
@@ -35894,14 +36758,14 @@ function TabModule.New(Config, UIScale)
     
 	
 	
-    Tab.ElementsModule = __DARKLUA_BUNDLE_MODULES.load('am')
+    Tab.ElementsModule = __DARKLUA_BUNDLE_MODULES.load('ap')
     
     Tab.ElementsModule.Load(Tab, Tab.UIElements.ContainerFrame, Tab.ElementsModule.Elements, Window, WindUI, nil, Tab.ElementsModule, UIScale)
     
     
     
     function Tab:Changelog(options)
-        return __DARKLUA_BUNDLE_MODULES.load('an')(Tab, Window, options)
+        return __DARKLUA_BUNDLE_MODULES.load('aq')(Tab, Window, options)
     end
 
     function Tab:LockAll()
@@ -36040,16 +36904,16 @@ function TabModule:SelectTab(TabIndex)
 end
 
 return TabModule
-end function __DARKLUA_BUNDLE_MODULES.ap()
+end function __DARKLUA_BUNDLE_MODULES.as()
 local Section = {}
 
 
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
-local SectionState = __DARKLUA_BUNDLE_MODULES.load('Q')
+local SectionState = __DARKLUA_BUNDLE_MODULES.load('T')
 local New = Creator.New
 local Tween = Creator.Tween
 
-local TabModule = __DARKLUA_BUNDLE_MODULES.load('ao')
+local TabModule = __DARKLUA_BUNDLE_MODULES.load('ar')
 
 function Section.New(SectionConfig, Parent, Folder, UIScale, Window)
     local SectionModule = {
@@ -36220,7 +37084,7 @@ end
 
 
 return Section
-end function __DARKLUA_BUNDLE_MODULES.aq()
+end function __DARKLUA_BUNDLE_MODULES.at()
 local SearchIndex = {}
 
 local function normalize(value)
@@ -36260,7 +37124,7 @@ function SearchIndex.Query(tabs, query)
 end
 
 return SearchIndex
-end function __DARKLUA_BUNDLE_MODULES.ar()
+end function __DARKLUA_BUNDLE_MODULES.au()
 return { 
     Tab         = "table-of-contents",
     Paragraph   = "type",
@@ -36272,7 +37136,7 @@ return {
     Dropdown    = "chevrons-up-down",
     Code        = "terminal",
     Colorpicker = "palette",
-}end function __DARKLUA_BUNDLE_MODULES.as()
+}end function __DARKLUA_BUNDLE_MODULES.av()
 local UserInputService = game:GetService("UserInputService")
 
 local SearchBar = {
@@ -36282,7 +37146,7 @@ local SearchBar = {
 
 
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
-local SearchIndex = __DARKLUA_BUNDLE_MODULES.load('aq')
+local SearchIndex = __DARKLUA_BUNDLE_MODULES.load('at')
 local New = Creator.New
 local Tween = Creator.Tween
 
@@ -36295,7 +37159,7 @@ function SearchBar.new(TabModule, Parent, OnClose)
         Width = 400,
         MaxHeight = 380,
         
-        Icons = __DARKLUA_BUNDLE_MODULES.load('ar')
+        Icons = __DARKLUA_BUNDLE_MODULES.load('au')
     }
     
     
@@ -36749,7 +37613,7 @@ function SearchBar.new(TabModule, Parent, OnClose)
 end
 
 return SearchBar
-end function __DARKLUA_BUNDLE_MODULES.at()
+end function __DARKLUA_BUNDLE_MODULES.aw()
 
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
@@ -36757,20 +37621,20 @@ local GuiService = game:GetService("GuiService")
 
 local CurrentCamera = workspace.CurrentCamera
 
-local Acrylic = __DARKLUA_BUNDLE_MODULES.load('E')
+local Acrylic = __DARKLUA_BUNDLE_MODULES.load('H')
 
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local New = Creator.New
 local Tween = Creator.Tween
 
 
-local CreateLabel = __DARKLUA_BUNDLE_MODULES.load('K').New
-local CreateButton = __DARKLUA_BUNDLE_MODULES.load('x').New
-local CreateScrollSlider = __DARKLUA_BUNDLE_MODULES.load('L').New
-local Tag = __DARKLUA_BUNDLE_MODULES.load('M')
-local Intro = __DARKLUA_BUNDLE_MODULES.load('N')
+local CreateLabel = __DARKLUA_BUNDLE_MODULES.load('N').New
+local CreateButton = __DARKLUA_BUNDLE_MODULES.load('A').New
+local CreateScrollSlider = __DARKLUA_BUNDLE_MODULES.load('O').New
+local Tag = __DARKLUA_BUNDLE_MODULES.load('P')
+local Intro = __DARKLUA_BUNDLE_MODULES.load('Q')
 
-local ConfigManager = __DARKLUA_BUNDLE_MODULES.load('O')
+local ConfigManager = __DARKLUA_BUNDLE_MODULES.load('R')
 
 local Notified = false
 
@@ -37763,7 +38627,7 @@ New("Frame", {
     
     
     
-    Window.OpenButtonMain = __DARKLUA_BUNDLE_MODULES.load('P').New(Window)
+    Window.OpenButtonMain = __DARKLUA_BUNDLE_MODULES.load('S').New(Window)
 
     
     task.spawn(function()
@@ -38236,8 +39100,8 @@ New("Frame", {
     end
     
     
-    local TabModuleMain = __DARKLUA_BUNDLE_MODULES.load('ao')
-    local SectionModule = __DARKLUA_BUNDLE_MODULES.load('ap')
+    local TabModuleMain = __DARKLUA_BUNDLE_MODULES.load('ar')
+    local SectionModule = __DARKLUA_BUNDLE_MODULES.load('as')
     local TabModule = TabModuleMain.Init(Window, Config.WindUI, Config.Parent.Parent.ToolTips)
     TabModule:OnChange(function(t) Window.CurrentTab = t end)
     
@@ -38292,7 +39156,7 @@ New("Frame", {
         return MainDivider
     end
     
-    local DialogModule = __DARKLUA_BUNDLE_MODULES.load('z').Init(Window, nil)
+    local DialogModule = __DARKLUA_BUNDLE_MODULES.load('C').Init(Window, nil)
     function Window:Dialog(DialogConfig)
         local DialogTable = {
             Title = DialogConfig.Title or "Dialog",
@@ -38617,7 +39481,7 @@ New("Frame", {
     
     
     if not Window.HideSearchBar then
-        local SearchBar = __DARKLUA_BUNDLE_MODULES.load('as')
+        local SearchBar = __DARKLUA_BUNDLE_MODULES.load('av')
         local IsOpen = false
         local CurrentSearchBar
     
@@ -38696,7 +39560,7 @@ New("Frame", {
     end
     return Window
 end
-end function __DARKLUA_BUNDLE_MODULES.au()
+end function __DARKLUA_BUNDLE_MODULES.ax()
 local Storage = __DARKLUA_BUNDLE_MODULES.load('i')
 
 return function(window, tab)
@@ -38784,7 +39648,7 @@ return function(window, tab)
     end)
     return controls
 end
-end function __DARKLUA_BUNDLE_MODULES.av()
+end function __DARKLUA_BUNDLE_MODULES.ay()
 return function(window, options)
     local config = table.clone(options or {})
     config.Title = config.Title or "Settings"
@@ -38849,11 +39713,2087 @@ return function(window, options)
         Value = settings.NotificationSounds, Flag = "ui.notificationSounds",
         Callback = function(value) window:SetNotificationSounds(value) end,
     })
+    if window.Features and window.Features.AntiAfk then
+        tab.Controls.AntiAfk = tab:Toggle({
+            Title = "Anti-AFK", Desc = "Stops Roblox kicking you for standing still.",
+            Value = settings.AntiAfk, Flag = "ui.antiAfk",
+            Callback = function(value) window:SetAntiAfk(value) end,
+        })
+        window.AntiAfkToggle = tab.Controls.AntiAfk
+        tab:Button({ Title = "Show Anti-AFK window", Icon = "activity", Callback = function() window:ShowAntiAfk() end })
+    end
     tab:Button({ Title = "Center window", Icon = "scan", Callback = function() window:SetToTheCenter() end })
-    if config.Configs then tab.Controls.Configs = __DARKLUA_BUNDLE_MODULES.load('au')(window, tab) end
+    if config.Configs then tab.Controls.Configs = __DARKLUA_BUNDLE_MODULES.load('ax')(window, tab) end
     return tab
 end
-end function __DARKLUA_BUNDLE_MODULES.aw()
+end function __DARKLUA_BUNDLE_MODULES.az()
+
+
+
+
+
+
+
+local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
+local New = Creator.New
+local Tween = Creator.Tween
+
+local HttpService = game:GetService("HttpService")
+
+local SCRIPTS_URL = "https://api.h4xscripts.xyz/status/allscripts"
+local REFRESH_AFTER = 60
+local MAX_IMAGE = 4 * 1024 * 1024
+local WHITE = Color3.new(1, 1, 1)
+local GREEN, AMBER, GREY = Color3.fromHex("#4ADE80"), Color3.fromHex("#FBBF24"), Color3.fromHex("#A1A1AA")
+local CARD_GAP = 10
+
+local CARD_DETAILS = 70
+local BOX_WIDTH = 620
+
+
+local MARGIN = 16
+local BAR_WIDTH = 3
+local BAR_INSET = math.floor((MARGIN - BAR_WIDTH) / 2)
+local CARD_WIDTH = math.floor((BOX_WIDTH - 16 - 2 * MARGIN - 2 * CARD_GAP) / 3)
+local CARD_HEIGHT = math.floor((CARD_WIDTH - 12) * 9 / 16) + CARD_DETAILS
+
+local MAX_ROWS = 2
+
+local function text(value, size, weight, properties)
+    properties = properties or {}
+    local label = New("TextLabel", {
+        Text = value,
+        TextSize = size,
+        FontFace = Font.new(Creator.Font, weight),
+        BackgroundTransparency = 1,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+        
+        ThemeTag = not properties.TextColor3 and { TextColor3 = "Text" } or nil,
+    })
+    for key, property in pairs(properties) do
+        label[key] = property
+    end
+    return label
+end
+
+local function image(name, size, properties)
+    properties = properties or {}
+    local glyph = Creator.Icon(name)
+    local label = New("ImageLabel", {
+        Size = UDim2.fromOffset(size, size),
+        BackgroundTransparency = 1,
+        Image = glyph[1],
+        ImageRectOffset = glyph[2].ImageRectPosition,
+        ImageRectSize = glyph[2].ImageRectSize,
+        ThemeTag = not properties.ImageColor3 and { ImageColor3 = "Text" } or nil,
+    })
+    for key, property in pairs(properties) do
+        label[key] = property
+    end
+    return label
+end
+
+local function corner(radius)
+    return New("UICorner", { CornerRadius = UDim.new(0, radius) })
+end
+
+
+local function button(radius, resting, hovered, properties, children, onPress)
+    properties.ImageTransparency = resting
+    local object = Creator.NewRoundFrame(radius, "Squircle", properties, children, true)
+    Creator.AddSignal(object.MouseEnter, function()
+        Tween(object, 0.1, { ImageTransparency = hovered }):Play()
+    end)
+    Creator.AddSignal(object.MouseLeave, function()
+        Tween(object, 0.1, { ImageTransparency = resting }):Play()
+    end)
+    Creator.AddSignal(object.Activated, function()
+        Creator.SafeCallback(onPress)
+    end)
+    return object
+end
+
+local function fetch(url)
+    local send = request or http_request
+    if send then
+        local reply = send({ Url = url, Method = "GET" })
+        local code = reply and reply.StatusCode
+        return code and code >= 200 and code < 300 and reply.Body or nil
+    end
+    return game:HttpGet(url)
+end
+
+local function short(number)
+    if number >= 1000000 then return string.format("%.1fM", number / 1000000) end
+    if number >= 1000 then return string.format("%.1fK", number / 1000) end
+    return tostring(math.floor(number))
+end
+
+local function statusOf(value)
+    local word = string.lower(tostring(value or ""))
+    if word == "" then return nil end
+    if word:find("need") or word:find("outdated") then return "Needs update", AMBER end
+    if word:find("update") or word:find("work") then return "Updated", GREEN end
+    return tostring(value), GREY
+end
+
+
+local function playingNow(item)
+    return item.Id ~= nil and (item.Id == string.format("%.0f", game.PlaceId) or item.Id == string.format("%.0f", game.GameId))
+end
+
+
+local function itemsFrom(data)
+    local items = {}
+    for id, info in pairs(data) do
+        if type(info) == "table" then
+            local name = tostring(info.name or info.robloxName or "Untitled")
+            local key = info.hasKey
+            if key == nil then key = info.key end
+            if key ~= nil then key = key ~= false and key ~= "" end
+            items[#items + 1] = {
+                Id = tostring(id),
+                Title = name:match("^%s*(.-)%s*$"),
+                Status = info.status,
+                Players = tonumber(info.playerCount),
+                ImageUrl = type(info.imageUrl) == "string" and info.imageUrl or nil,
+                Url = info.url or info.scriptUrl,
+                Key = key,
+            }
+        end
+    end
+    local function rank(item)
+        if playingNow(item) then return 0 end
+        return select(1, statusOf(item.Status)) == "Updated" and 1 or 2
+    end
+    table.sort(items, function(a, b)
+        local first, second = rank(a), rank(b)
+        if first ~= second then return first < second end
+        if (a.Players or 0) ~= (b.Players or 0) then return (a.Players or 0) > (b.Players or 0) end
+        return a.Title < b.Title
+    end)
+    return items
+end
+
+local function thumbnailOf(item)
+    if type(item.Thumbnail) == "string" and item.Thumbnail ~= "" then
+        return item.Thumbnail
+    end
+    if tonumber(item.PlaceId) then
+        return "rbxthumb://type=GameThumbnail&id=" .. string.format("%.0f", item.PlaceId) .. "&w=768&h=432"
+    end
+    return nil
+end
+
+return function(Window, config)
+    config = config or {}
+    local ScriptHub = { Opened = false, Items = {} }
+    local cards = {}
+    local generation = 0
+    local url = config.Url or (config.Items == nil and SCRIPTS_URL or nil)
+    local cache = Window.Folder .. "/Cache"
+
+    
+    local root = New("TextButton", {
+        Name = "ScriptHub",
+        Text = "",
+        AutoButtonColor = false,
+        Size = UDim2.fromScale(1, 1),
+        BackgroundColor3 = Color3.new(0, 0, 0),
+        BackgroundTransparency = 1,
+        Visible = false,
+        ZIndex = 998,
+        Parent = Window.UIElements.Main.Main,
+    }, {
+        corner(Window.UICorner),
+    })
+    local scale = New("UIScale", { Scale = 1 })
+    
+    local page = Creator.NewRoundFrame(18, "Squircle", {
+        Name = "Page",
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5),
+        ThemeTag = { ImageColor3 = "WindowBackground" },
+        Parent = root,
+    }, { scale }, true)
+    Creator.NewRoundFrame(18, "SquircleOutline", {
+        Name = "Edge",
+        Size = UDim2.fromScale(1, 1),
+        ImageTransparency = 0.82,
+        ThemeTag = { ImageColor3 = "Text" },
+        Parent = page,
+    })
+
+    local header = New("Frame", {
+        Name = "Header",
+        Size = UDim2.new(1, 0, 0, 56),
+        BackgroundTransparency = 1,
+        Parent = page,
+    })
+    text(config.Title or "Our scripts", 18, Enum.FontWeight.SemiBold, {
+        Size = UDim2.new(1, -80, 0, 20),
+        Position = UDim2.fromOffset(18, 10),
+        Parent = header,
+    })
+    local subtitle = text("", 12, Enum.FontWeight.Medium, {
+        Name = "Subtitle",
+        Size = UDim2.new(1, -80, 0, 14),
+        Position = UDim2.fromOffset(18, 33),
+        TextTransparency = 0.45,
+        Parent = header,
+    })
+    button(8, 1, 0.9, {
+        Name = "Close",
+        Size = UDim2.fromOffset(32, 32),
+        AnchorPoint = Vector2.new(1, 0.5),
+        Position = UDim2.new(1, -14, 0.5, 0),
+        ThemeTag = { ImageColor3 = "Text" },
+        Parent = header,
+    }, {
+        image("x", 18, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) }),
+    }, function()
+        ScriptHub:Close()
+    end)
+
+    
+    local content = Creator.NewRoundFrame(12, "Squircle", {
+        Name = "Content",
+        Size = UDim2.new(1, -16, 1, -64),
+        Position = UDim2.fromOffset(8, 56),
+        ImageColor3 = WHITE,
+        ImageTransparency = 0.95,
+        Parent = page,
+    })
+
+    local layout = New("UIGridLayout", {
+        CellSize = UDim2.fromOffset(CARD_WIDTH, CARD_HEIGHT),
+        CellPadding = UDim2.fromOffset(CARD_GAP, CARD_GAP),
+        FillDirectionMaxCells = 3,
+        SortOrder = Enum.SortOrder.LayoutOrder,
+    })
+    local list = New("ScrollingFrame", {
+        Name = "List",
+        Size = UDim2.new(1, -BAR_INSET, 1, -MARGIN),
+        Position = UDim2.fromOffset(0, MARGIN / 2),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        ScrollBarThickness = BAR_WIDTH,
+        ScrollBarImageTransparency = 0.6,
+        ScrollingDirection = Enum.ScrollingDirection.Y,
+        AutomaticCanvasSize = Enum.AutomaticSize.Y,
+        CanvasSize = UDim2.new(),
+        Parent = content,
+    }, {
+        layout,
+        New("UIPadding", {
+            PaddingTop = UDim.new(0, MARGIN / 2),
+            PaddingBottom = UDim.new(0, MARGIN / 2),
+            PaddingLeft = UDim.new(0, MARGIN),
+            
+            PaddingRight = UDim.new(0, MARGIN - BAR_INSET - 2),
+        }),
+    })
+
+    
+    local function tag(parent, name, value, colour, right)
+        return New("Frame", {
+            Name = name,
+            Size = UDim2.fromOffset(0, 17),
+            AutomaticSize = Enum.AutomaticSize.X,
+            AnchorPoint = Vector2.new(right and 1 or 0, 0),
+            Position = UDim2.new(right and 1 or 0, right and -5 or 5, 0, 5),
+            BackgroundColor3 = Color3.new(0, 0, 0),
+            BackgroundTransparency = 0.25,
+            BorderSizePixel = 0,
+            ZIndex = 3,
+            Parent = parent,
+        }, {
+            corner(5),
+            New("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }),
+            text(value, 11, Enum.FontWeight.SemiBold, {
+                TextColor3 = colour,
+                Size = UDim2.fromOffset(0, 17),
+                AutomaticSize = Enum.AutomaticSize.X,
+                TextTruncate = Enum.TextTruncate.None,
+            }),
+        })
+    end
+
+    local function card(item, order)
+        local outline = New("UIStroke", {
+            Thickness = 1,
+            Transparency = 0.9,
+            ThemeTag = { Color = "Text" },
+        })
+        local frame = New("Frame", {
+            Name = "Card",
+            LayoutOrder = order,
+            BackgroundTransparency = 0.95,
+            BorderSizePixel = 0,
+            ThemeTag = { BackgroundColor3 = "Text" },
+            Parent = list,
+        }, {
+            corner(11),
+            outline,
+        })
+        Creator.AddSignal(frame.MouseEnter, function()
+            Tween(outline, 0.12, { Transparency = 0.65 }):Play()
+        end)
+        Creator.AddSignal(frame.MouseLeave, function()
+            Tween(outline, 0.12, { Transparency = 0.9 }):Play()
+        end)
+
+        local thumb = New("Frame", {
+            Name = "Thumbnail",
+            Size = UDim2.new(1, -12, 1, -CARD_DETAILS),
+            Position = UDim2.fromOffset(6, 6),
+            BackgroundColor3 = Color3.new(0, 0, 0),
+            BackgroundTransparency = 0.7,
+            BorderSizePixel = 0,
+            Parent = frame,
+        }, {
+            corner(7),
+        })
+        
+        image("gamepad-2", 34, {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromScale(0.5, 0.5),
+            ImageTransparency = 0.6,
+            Parent = thumb,
+        })
+        local picture = New("ImageLabel", {
+            Name = "Art",
+            Size = UDim2.fromScale(1, 1),
+            BackgroundTransparency = 1,
+            Image = thumbnailOf(item) or "",
+            ScaleType = Enum.ScaleType.Crop,
+            ZIndex = 2,
+            Parent = thumb,
+        }, {
+            corner(7),
+        })
+
+        local status, statusColour = statusOf(item.Status)
+        
+        if status and item.Url then
+            tag(thumb, "Status", status, statusColour)
+        elseif item.Key ~= nil then
+            tag(thumb, "KeyTag", item.Key and "Key" or "No key", item.Key and AMBER or GREEN)
+        end
+        if playingNow(item) then
+            tag(thumb, "Here", "This game", WHITE, true)
+        end
+
+        text(item.Title or "Untitled", 14, Enum.FontWeight.SemiBold, {
+            Name = "Title",
+            Size = UDim2.new(1, -18, 0, 18),
+            AnchorPoint = Vector2.new(0, 1),
+            Position = UDim2.new(0, 9, 1, -38),
+            Parent = frame,
+        })
+
+        local players = type(item.Players) == "number"
+        New("Frame", {
+            Name = "Players",
+            Size = UDim2.new(1, -108, 0, 26),
+            AnchorPoint = Vector2.new(0, 1),
+            Position = UDim2.new(0, 9, 1, -8),
+            BackgroundTransparency = 1,
+            Parent = frame,
+        }, {
+            New("UIListLayout", {
+                FillDirection = Enum.FillDirection.Horizontal,
+                VerticalAlignment = Enum.VerticalAlignment.Center,
+                Padding = UDim.new(0, 5),
+                SortOrder = Enum.SortOrder.LayoutOrder,
+            }),
+            
+            image("users", 12, {
+                LayoutOrder = 1,
+                ImageColor3 = players and item.Players > 0 and GREEN or GREY,
+            }),
+            text(players and short(item.Players) or "Unknown", 12, Enum.FontWeight.Medium, {
+                TextTransparency = 0.35,
+                Size = UDim2.fromOffset(0, 14),
+                AutomaticSize = Enum.AutomaticSize.X,
+                TextTruncate = Enum.TextTruncate.None,
+                LayoutOrder = 2,
+            }),
+        })
+
+        if item.Url then
+            button(7, 0, 0.2, {
+                Name = "Copy",
+                Size = UDim2.fromOffset(90, 26),
+                AnchorPoint = Vector2.new(1, 1),
+                Position = UDim2.new(1, -7, 1, -8),
+                ThemeTag = { ImageColor3 = "Button" },
+                Parent = frame,
+            }, {
+                New("Frame", {
+                    Size = UDim2.fromScale(1, 1),
+                    BackgroundTransparency = 1,
+                }, {
+                    New("UIListLayout", {
+                        FillDirection = Enum.FillDirection.Horizontal,
+                        HorizontalAlignment = Enum.HorizontalAlignment.Center,
+                        VerticalAlignment = Enum.VerticalAlignment.Center,
+                        Padding = UDim.new(0, 5),
+                        SortOrder = Enum.SortOrder.LayoutOrder,
+                    }),
+                    image("copy", 13, { ImageColor3 = WHITE, LayoutOrder = 1 }),
+                    text("Copy URL", 12, Enum.FontWeight.SemiBold, {
+                        TextColor3 = WHITE,
+                        Size = UDim2.fromOffset(0, 14),
+                        AutomaticSize = Enum.AutomaticSize.X,
+                        TextTruncate = Enum.TextTruncate.None,
+                        LayoutOrder = 2,
+                    }),
+                }),
+            }, function()
+                Window:CopyLink(item.Url, { Title = item.Title })
+            end)
+        elseif status then
+            New("Frame", {
+                Name = "StatusPill",
+                Size = UDim2.fromOffset(90, 24),
+                AnchorPoint = Vector2.new(1, 1),
+                Position = UDim2.new(1, -7, 1, -9),
+                BackgroundColor3 = statusColour,
+                BackgroundTransparency = 0.85,
+                BorderSizePixel = 0,
+                Parent = frame,
+            }, {
+                corner(7),
+                text(status, 11, Enum.FontWeight.SemiBold, {
+                    TextColor3 = statusColour,
+                    Size = UDim2.fromScale(1, 1),
+                    TextXAlignment = Enum.TextXAlignment.Center,
+                }),
+            })
+        end
+        return frame, picture
+    end
+
+    
+    local function pictureFile(item)
+        if not (getcustomasset and writefile and isfile and isfolder and makefolder) then return nil end
+        local stamp = item.ImageUrl:gsub("[^%w]", "")
+        local path = cache .. "/" .. tostring(item.Id or "script"):gsub("[^%w]", "") .. "-" .. stamp:sub(-20) .. ".png"
+        if not isfile(path) then
+            local data = fetch(item.ImageUrl)
+            if type(data) ~= "string" or #data > MAX_IMAGE then return nil end
+            local png = data:sub(2, 4) == "PNG"
+            local jpeg = data:byte(1) == 255 and data:byte(2) == 216
+            if not (png or jpeg) then return nil end
+            if not isfolder(cache) then makefolder(cache) end
+            writefile(path, data)
+        end
+        return getcustomasset(path)
+    end
+
+    
+    local function loadPictures(waiting)
+        local mine = generation
+        local nextUp = 1
+        for _ = 1, math.min(3, #waiting) do
+            task.spawn(function()
+                while mine == generation and nextUp <= #waiting do
+                    local entry = waiting[nextUp]
+                    nextUp += 1
+                    local ok, asset = pcall(pictureFile, entry.Item)
+                    if ok and asset and mine == generation then
+                        entry.Picture.Image = asset
+                    end
+                end
+            end)
+        end
+    end
+
+    local boxHeight = 0
+
+    
+    local function fit()
+        local rows = math.clamp(math.ceil(#ScriptHub.Items / 3), 1, MAX_ROWS)
+        
+        boxHeight = 56 + 8 + 2 * MARGIN + rows * CARD_HEIGHT + (rows - 1) * CARD_GAP
+        page.Size = UDim2.fromOffset(BOX_WIDTH, boxHeight)
+        local size = root.AbsoluteSize / (Window:GetUIScale() or 1)
+        if size.X <= 0 or size.Y <= 0 then
+            return 1
+        end
+        return math.min(1, (size.X - 24) / BOX_WIDTH, (size.Y - 24) / boxHeight)
+    end
+    Creator.AddSignal(root:GetPropertyChangedSignal("AbsoluteSize"), function()
+        scale.Scale = fit()
+    end)
+
+    local function summary()
+        local count, updated = #ScriptHub.Items, 0
+        for _, item in ipairs(ScriptHub.Items) do
+            if statusOf(item.Status) == "Updated" then updated += 1 end
+        end
+        if count == 0 then return "Nothing here yet." end
+        local line = count .. (count == 1 and " script" or " scripts")
+        if updated > 0 then line ..= "  •  " .. updated .. " updated" end
+        return line
+    end
+
+    function ScriptHub:SetItems(items)
+        generation += 1
+        for _, frame in ipairs(cards) do
+            frame:Destroy()
+        end
+        table.clear(cards)
+        ScriptHub.Items = items or {}
+        scale.Scale = fit()
+        local waiting = {}
+        for order, item in ipairs(ScriptHub.Items) do
+            local frame, picture = card(item, order)
+            cards[order] = frame
+            if item.ImageUrl and not thumbnailOf(item) then
+                waiting[#waiting + 1] = { Item = item, Picture = picture }
+            end
+        end
+        subtitle.Text = summary()
+        loadPictures(waiting)
+    end
+
+    local loadedAt, loading, shown
+    function ScriptHub:Refresh()
+        if not url or loading then return end
+        loading = true
+        if #ScriptHub.Items == 0 then subtitle.Text = "Loading…" end
+        task.spawn(function()
+            local ok, body = pcall(fetch, url)
+            local decoded, data = false, nil
+            if ok and type(body) == "string" then
+                decoded, data = pcall(HttpService.JSONDecode, HttpService, body)
+            end
+            loading = false
+            if not decoded or type(data) ~= "table" then
+                subtitle.Text = #ScriptHub.Items == 0 and "Couldn't load the list. Open it again to retry." or summary()
+                return
+            end
+            loadedAt = os.clock()
+            local items = itemsFrom(data)
+            
+            local parts = {}
+            for index, item in ipairs(items) do
+                parts[index] = table.concat({ item.Id, item.Title, tostring(item.Status), tostring(item.Players), tostring(item.ImageUrl), tostring(item.Url), tostring(item.Key) }, "|")
+            end
+            local signature = table.concat(parts, "\n")
+            if signature ~= shown then
+                shown = signature
+                ScriptHub:SetItems(items)
+            end
+        end)
+    end
+
+    function ScriptHub:Open()
+        if ScriptHub.Opened then
+            return
+        end
+        ScriptHub.Opened = true
+        root.Visible = true
+        local target = fit()
+        scale.Scale = target * 0.96
+        Tween(root, 0.15, { BackgroundTransparency = 0.45 }):Play()
+        Tween(scale, 0.18, { Scale = target }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+        if not loadedAt or os.clock() - loadedAt > REFRESH_AFTER then
+            ScriptHub:Refresh()
+        end
+    end
+
+    function ScriptHub:Close()
+        ScriptHub.Opened = false
+        root.Visible = false
+        root.BackgroundTransparency = 1
+    end
+
+    Creator.AddSignal(root.Activated, function()
+        ScriptHub:Close()
+    end)
+
+    ScriptHub:SetItems(config.Items)
+    return ScriptHub
+end
+end function __DARKLUA_BUNDLE_MODULES.aA()
+
+
+
+
+local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
+local Storage = __DARKLUA_BUNDLE_MODULES.load('i')
+local FloatingPanel = __DARKLUA_BUNDLE_MODULES.load('u')
+local New = Creator.New
+local Tween = Creator.Tween
+
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local MarketplaceService = game:GetService("MarketplaceService")
+
+local WHITE = Color3.new(1, 1, 1)
+local WIDTH = 300
+
+local CONTROLS, LIST_HEIGHT, COLOUR_HEIGHT = 206, 160, 66
+
+local BARS, BANDS, BAR_HEIGHT = 40, 20, 46
+local SWATCHES = { "#1DB954", "#3B82F6", "#8B5CF6", "#EC4899", "#EF4444", "#F97316", "#EAB308" }
+local ROW_HEIGHT = 28
+
+local PITCH = ROW_HEIGHT + 1
+local EXTENSIONS = { mp3 = true, ogg = true, wav = true, flac = true }
+local FAILED = "Couldn't load this audio"
+
+local STARTERS = {
+    { Id = 9043887091, Name = "Lo-fi Chill A" },
+    { Id = 1837879082, Name = "Paradise Falls" },
+    { Id = 1848354536, Name = "Relaxed Scene" },
+    { Id = 9046863253, Name = "Poolside" },
+    { Id = 9048375035, Name = "All Dropping 8 Bit Beats" },
+    { Id = 1838457617, Name = "Clair De Lune" },
+}
+
+local EDGES = { 2 }
+for index = 2, BANDS + 1 do
+    EDGES[index] = math.max(EDGES[index - 1] + 1, math.floor(2 * 100 ^ ((index - 1) / BANDS) + 0.5))
+end
+local function band(index)
+    return index <= BANDS and BANDS + 1 - index or index - BANDS
+end
+
+local MAX_DOWNLOAD = 25 * 1024 * 1024
+
+local STREAMING = { "youtube%.com", "youtu%.be", "spotify%.com", "soundcloud%.com", "music%.apple%.com" }
+
+
+local function audioKind(data)
+    if data:sub(1, 3) == "ID3" then return "mp3" end
+    if data:sub(1, 4) == "OggS" then return "ogg" end
+    if data:sub(1, 4) == "fLaC" then return "flac" end
+    if data:sub(1, 4) == "RIFF" and data:sub(9, 12) == "WAVE" then return "wav" end
+    local first, second = data:byte(1, 2)
+    if first == 255 and second and second >= 224 then return "mp3" end
+    return nil
+end
+
+local function download(url)
+    local send = request or http_request
+    if send then
+        local reply = send({ Url = url, Method = "GET" })
+        local code = reply and reply.StatusCode
+        return code and code >= 200 and code < 300 and reply.Body or nil
+    end
+    return game:HttpGet(url)
+end
+
+
+local function linkName(url)
+    local name = url:gsub("[?#].*$", ""):match("([^/]+)/*$") or "Track"
+    name = name:gsub("%%(%x%x)", function(hex) return string.char(tonumber(hex, 16)) end)
+    name = name:gsub("%.%w%w%w%w?$", ""):gsub("[^%w%-_ %(%)]", " "):gsub("%s+", " ")
+    name = name:match("^%s*(.-)%s*$"):sub(1, 60)
+    return name ~= "" and name or "Track"
+end
+
+local function baseName(path)
+    return path:match("([^/\\]+)$") or path
+end
+
+
+local function keyOf(track)
+    if track.Path then return "file:" .. baseName(track.Path) end
+    return "id:" .. string.format("%.0f", track.Id)
+end
+
+local function text(value, size, weight, properties)
+    local label = New("TextLabel", {
+        Text = value,
+        TextSize = size,
+        FontFace = Font.new(Creator.Font, weight),
+        BackgroundTransparency = 1,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+        ThemeTag = not (properties and properties.TextColor3) and { TextColor3 = "Text" } or nil,
+    })
+    for key, property in pairs(properties or {}) do
+        label[key] = property
+    end
+    return label
+end
+
+local function setIcon(label, name)
+    local glyph = Creator.Icon(name)
+    label.Image = glyph[1]
+    label.ImageRectOffset = glyph[2].ImageRectPosition
+    label.ImageRectSize = glyph[2].ImageRectSize
+end
+
+local function image(name, size, properties)
+    
+    local tag = properties and properties.ThemeTag
+    if not tag and not (properties and properties.ImageColor3) then
+        tag = { ImageColor3 = "Text" }
+    end
+    local label = New("ImageLabel", {
+        Size = UDim2.fromOffset(size, size),
+        BackgroundTransparency = 1,
+        ThemeTag = tag,
+    })
+    setIcon(label, name)
+    for key, property in pairs(properties or {}) do
+        if key ~= "ThemeTag" then label[key] = property end
+    end
+    return label
+end
+
+local function centred(name, size, properties)
+    properties = properties or {}
+    properties.AnchorPoint = Vector2.new(0.5, 0.5)
+    properties.Position = UDim2.fromScale(0.5, 0.5)
+    return image(name, size, properties)
+end
+
+local function corner(radius)
+    return New("UICorner", { CornerRadius = UDim.new(0, radius) })
+end
+
+
+local function button(radius, resting, hovered, properties, children, onPress)
+    properties.ImageTransparency = resting
+    local object = Creator.NewRoundFrame(radius, "Squircle", properties, children, true)
+    Creator.AddSignal(object.MouseEnter, function()
+        Tween(object, 0.1, { ImageTransparency = hovered }):Play()
+    end)
+    Creator.AddSignal(object.MouseLeave, function()
+        Tween(object, 0.1, { ImageTransparency = resting }):Play()
+    end)
+    Creator.AddSignal(object.Activated, function()
+        Creator.SafeCallback(onPress)
+    end)
+    return object
+end
+
+local function box(name, position, height, parent)
+    return Creator.NewRoundFrame(9, "Squircle", {
+        Name = name,
+        Position = position,
+        Size = UDim2.new(1, -16, 0, height),
+        ImageColor3 = WHITE,
+        ImageTransparency = 0.95,
+        Parent = parent,
+    })
+end
+
+local function clock(seconds)
+    seconds = math.max(0, math.floor(seconds or 0))
+    return string.format("%d:%02d", math.floor(seconds / 60), seconds % 60)
+end
+
+local function isPress(input)
+    return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
+end
+
+
+
+local function slider(properties, onScrub, plain)
+    local hit = New("TextButton", {
+        Text = "",
+        AutoButtonColor = false,
+        BackgroundTransparency = 1,
+    })
+    for key, property in pairs(properties) do
+        hit[key] = property
+    end
+    local tint = New("UIGradient", {})
+    local fill = New("Frame", {
+        Name = "Fill",
+        Size = UDim2.fromScale(0, 1),
+        BackgroundColor3 = WHITE,
+        BorderSizePixel = 0,
+        Visible = not plain,
+    }, { corner(3), tint })
+    local knob = New("Frame", {
+        Name = "Knob",
+        Size = UDim2.fromOffset(11, 11),
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0, 0.5),
+        BackgroundColor3 = WHITE,
+        BorderSizePixel = 0,
+        ZIndex = 2,
+        Visible = plain == true,
+    }, { corner(6), New("UIStroke", { Color = Color3.new(0, 0, 0), Transparency = 0.75 }) })
+    local track = New("Frame", {
+        Name = "Track",
+        Size = UDim2.new(1, 0, 0, plain and 8 or 4),
+        AnchorPoint = Vector2.new(0, 0.5),
+        Position = UDim2.fromScale(0, 0.5),
+        BackgroundColor3 = WHITE,
+        BackgroundTransparency = plain and 0 or 0.86,
+        BorderSizePixel = 0,
+        ThemeTag = not plain and { BackgroundColor3 = "Text" } or nil,
+        Parent = hit,
+    }, { corner(4), fill, knob })
+
+    local control = { Object = hit, Dragging = nil, Hover = false, Value = 0 }
+    
+    local function paint()
+        knob.Visible = plain == true or control.Hover or control.Dragging ~= nil
+    end
+    function control:Tint(colour)
+        tint.Color = ColorSequence.new(colour, colour:Lerp(WHITE, 0.4))
+    end
+    control.Track = track
+    Creator.AddSignal(hit.MouseEnter, function()
+        control.Hover = true
+        paint()
+    end)
+    Creator.AddSignal(hit.MouseLeave, function()
+        control.Hover = false
+        paint()
+    end)
+    function control:Set(ratio)
+        control.Value = math.clamp(ratio, 0, 1)
+        fill.Size = UDim2.fromScale(control.Value, 1)
+        knob.Position = UDim2.fromScale(control.Value, 0.5)
+    end
+    local function follow(input, finished)
+        local width = track.AbsoluteSize.X
+        if width <= 0 then return end
+        control:Set((input.Position.X - track.AbsolutePosition.X) / width)
+        onScrub(control.Value, finished)
+    end
+    Creator.AddSignal(hit.InputBegan, function(input)
+        if control.Dragging or not isPress(input) then return end
+        control.Dragging = input
+        paint()
+        follow(input, false)
+    end)
+    Creator.AddSignal(UserInputService.InputChanged, function(input)
+        local held = control.Dragging
+        if not held then return end
+        if input == held or (held.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseMovement) then
+            follow(input, false)
+        end
+    end)
+    Creator.AddSignal(UserInputService.InputEnded, function(input)
+        local held = control.Dragging
+        if not held then return end
+        if input == held or (held.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseButton1) then
+            control.Dragging = nil
+            paint()
+            onScrub(control.Value, true)
+        end
+    end)
+    return control
+end
+
+return function(Window, config)
+    config = config or {}
+    local Player = { Opened = false, Tracks = {}, Current = nil, Status = nil }
+    local dataPath = Window.Folder .. "/music.json"
+    local folder = Window.Folder .. "/Music"
+
+    local saved = Storage.ReadJSON(dataPath) or {}
+    local ids = saved.Ids
+    if type(ids) ~= "table" then
+        ids = table.clone(config.Tracks or STARTERS)
+    end
+    local state = {
+        Ids = ids,
+        Volume = math.clamp(tonumber(saved.Volume) or 0.5, 0, 1),
+        Loop = saved.Loop == true,
+        Shuffle = saved.Shuffle == true,
+        Accent = type(saved.Accent) == "string" and saved.Accent or nil,
+        Links = type(saved.Links) == "table" and saved.Links or {},
+        Order = type(saved.Order) == "table" and saved.Order or {},
+    }
+    local function downloaded(track)
+        return track.Path ~= nil and table.find(state.Links, baseName(track.Path)) ~= nil
+    end
+    
+    local picked
+    local function useAccent()
+        local ok, colour = pcall(Color3.fromHex, state.Accent or "")
+        picked = state.Accent and ok and colour or nil
+    end
+    useAccent()
+    local artists = {}
+    local function store()
+        Storage.WriteJSON(dataPath, state)
+    end
+
+    
+    
+    local graph = Instance.new("Folder")
+    graph.Name = "MusicPlayer"
+    graph.Parent = Window.Library.ScreenGui
+    local function make(class)
+        local object = Instance.new(class)
+        object.Parent = graph
+        return object
+    end
+    local sound = make("AudioPlayer")
+    sound.Looping = state.Loop
+    local fader = make("AudioFader")
+    fader.Volume = state.Volume
+    local output = make("AudioDeviceOutput")
+    output.Player = game:GetService("Players").LocalPlayer
+    
+    local analyzer = make("AudioAnalyzer")
+    local function wire(from, to)
+        local connection = make("Wire")
+        connection.SourceInstance = from
+        connection.TargetInstance = to
+    end
+    wire(sound, fader)
+    wire(fader, output)
+    wire(sound, analyzer)
+    local paused = false
+
+    local view 
+    local rows = {}
+    local held 
+    local ticket = 0
+
+    local function same(a, b)
+        return a ~= nil and b ~= nil and a.Id == b.Id and a.Path == b.Path
+    end
+
+    local function indexOf(track)
+        for index, item in ipairs(Player.Tracks) do
+            if same(item, track) then return index end
+        end
+        return nil
+    end
+
+    local function subtitle()
+        if Player.Status then return Player.Status end
+        local current = Player.Current
+        if not current then return "Open the list to pick one" end
+        if current.Path then return downloaded(current) and "From a link" or "Your file" end
+        return artists[current.Id] or "Roblox audio"
+    end
+
+    function Player:Refresh()
+        if not view then return end
+        local current = Player.Current
+        view.Title.Text = current and current.Name or "Nothing playing"
+        view.Artist.Text = subtitle()
+        setIcon(view.PlayIcon, sound.IsPlaying and "gravity:pause-fill" or "gravity:play-fill")
+        view.ShuffleIcon.ImageTransparency = state.Shuffle and 1 or 0.4
+        view.LoopIcon.ImageTransparency = state.Loop and 1 or 0.4
+        view.ShuffleLit.Visible = state.Shuffle
+        view.LoopLit.Visible = state.Loop
+        for _, row in ipairs(rows) do
+            row.Active = same(row.Track, current)
+            row.Frame.BackgroundTransparency = row.Active and 0.88 or 1
+        end
+    end
+
+    function Player:Play(track)
+        ticket += 1
+        local mine = ticket
+        paused = false
+        Player.Current = track
+        Player.Status = "Loading…"
+        sound:Stop()
+        local asset
+        if track.Path then
+            local ok, value = pcall(function() return getcustomasset(track.Path) end)
+            asset = ok and value or nil
+        else
+            asset = "rbxassetid://" .. string.format("%.0f", track.Id)
+        end
+        if not asset then
+            sound.AssetId = ""
+            Player.Status = "Your executor can't play files"
+            Player:Refresh()
+            return
+        end
+        sound.AssetId = asset
+        Player:Refresh()
+        
+        if track.Id and artists[track.Id] == nil then
+            artists[track.Id] = false
+            task.spawn(function()
+                local ok, info = pcall(MarketplaceService.GetProductInfo, MarketplaceService, track.Id)
+                artists[track.Id] = ok and info and info.Creator and info.Creator.Name or false
+                Player:Refresh()
+            end)
+        end
+        task.spawn(function()
+            local waited = 0
+            while mine == ticket and not sound.IsReady and waited < 8 do
+                waited += task.wait(0.1)
+            end
+            if mine ~= ticket then return end
+            local loaded = sound.IsReady and sound.TimeLength > 0
+            Player.Status = not loaded and FAILED or nil
+            if loaded and not paused then
+                sound.TimePosition = 0
+                sound:Play()
+            end
+            Player:Refresh()
+        end)
+    end
+
+    function Player:Toggle()
+        if not Player.Current then
+            if Player.Tracks[1] then Player:Step(1) end
+            return
+        end
+        if Player.Status == FAILED then
+            Player:Play(Player.Current)
+            return
+        end
+        
+        if sound.IsPlaying then
+            paused = true
+            sound:Stop()
+        else
+            paused = false
+            if sound.TimeLength > 0 and sound.TimePosition >= sound.TimeLength - 0.05 then
+                sound.TimePosition = 0
+            end
+            sound:Play()
+        end
+        Player:Refresh()
+    end
+
+    function Player:Step(direction)
+        local count = #Player.Tracks
+        if count == 0 then return end
+        local index = indexOf(Player.Current)
+        local target
+        if state.Shuffle and count > 1 then
+            repeat
+                target = math.random(count)
+            until target ~= index
+        elseif index then
+            target = (index - 1 + direction) % count + 1
+        else
+            target = direction > 0 and 1 or count
+        end
+        Player:Play(Player.Tracks[target])
+    end
+
+    function Player:Stop()
+        ticket += 1
+        sound:Stop()
+        sound.AssetId = ""
+        Player.Current = nil
+        Player.Status = nil
+        Player:Refresh()
+    end
+
+    
+    local function slot(index)
+        return UDim2.fromOffset(0, (index - 1) * PITCH)
+    end
+    local function screenScale()
+        return math.max(0.01, Window.Library.ScreenGui.UIScale.Scale)
+    end
+    
+    local function onLayer(x, y)
+        local corner, scale = view.Panel.Object.Parent.AbsolutePosition, screenScale()
+        return UDim2.fromOffset((x - corner.X) / scale, (y - corner.Y) / scale)
+    end
+    local function follow()
+        local moved = held.Pointer - held.Start
+        held.Ghost.Position = onLayer(held.Centre.X + moved.X, held.Centre.Y + moved.Y)
+    end
+    
+    local function lift(entry, input)
+        local frame, scale = entry.Frame, screenScale()
+        local size = frame.AbsoluteSize
+        local accent = view.Accent
+        local ghost = New("Frame", {
+            Name = "Lifted",
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Size = UDim2.fromOffset(size.X / scale, size.Y / scale),
+            BackgroundTransparency = 1,
+            ZIndex = 50,
+            Parent = view.Panel.Object.Parent,
+        })
+        local grow = New("UIScale", { Scale = 1, Parent = ghost })
+        view.Panel.Soft(ghost, 36, 10, 0.3, 0.3)
+        local card = New("Frame", {
+            Size = UDim2.fromScale(1, 1),
+            BackgroundColor3 = accent:Lerp(Color3.fromRGB(14, 14, 18), 0.66),
+            BorderSizePixel = 0,
+            ZIndex = 1,
+            Parent = ghost,
+        }, { corner(8), New("UIStroke", { Color = accent, Thickness = 1.5 }) })
+        image("grip-vertical", 13, {
+            ImageColor3 = WHITE,
+            AnchorPoint = Vector2.new(0, 0.5),
+            Position = UDim2.new(0, 6, 0.5, 0),
+            Parent = card,
+        })
+        text(entry.Track.Name, 12, Enum.FontWeight.SemiBold, {
+            TextColor3 = WHITE,
+            Size = UDim2.new(1, -36, 1, 0),
+            Position = UDim2.fromOffset(26, 0),
+            Parent = card,
+        })
+        local pointer = Vector2.new(input.Position.X, input.Position.Y)
+        held = {
+            Entry = entry,
+            Input = input,
+            Start = pointer,
+            Pointer = pointer,
+            Centre = frame.AbsolutePosition + size / 2,
+            Height = size.Y,
+            Ghost = ghost,
+            Grow = grow,
+        }
+        follow()
+        Tween(grow, 0.16, { Scale = 1.12 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out):Play()
+        view.Gap.Position = frame.Position
+        view.Gap.Visible = true
+        frame.Visible = false
+        view.List.ScrollingEnabled = false
+    end
+
+    local function row(track, order)
+        local entry = { Track = track, Active = false }
+        local frame = New("TextButton", {
+            Name = "Track",
+            Text = "",
+            AutoButtonColor = false,
+            LayoutOrder = order,
+            Position = slot(order),
+            Size = UDim2.new(1, 0, 0, ROW_HEIGHT),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ThemeTag = { BackgroundColor3 = "Text" },
+            Parent = view.List,
+        }, { corner(7) })
+        entry.Frame = frame
+        local dots = centred("grip-vertical", 13, { ImageTransparency = 0.6 })
+        local grip = New("TextButton", {
+            Name = "Grip",
+            Text = "",
+            AutoButtonColor = false,
+            Size = UDim2.new(0, 24, 1, 0),
+            BackgroundTransparency = 1,
+            Parent = frame,
+        }, { dots })
+        Creator.AddSignal(grip.MouseEnter, function()
+            dots.ImageTransparency = 0
+        end)
+        Creator.AddSignal(grip.MouseLeave, function()
+            dots.ImageTransparency = 0.6
+        end)
+        
+        Creator.AddSignal(grip.InputBegan, function(input)
+            if held or not isPress(input) then return end
+            lift(entry, input)
+        end)
+        text(track.Name, 12, Enum.FontWeight.Medium, {
+            Size = UDim2.new(1, -52, 1, 0),
+            Position = UDim2.fromOffset(26, 0),
+            Parent = frame,
+        })
+        if not track.Path or downloaded(track) then
+            button(6, 1, 0.85, {
+                Name = "Delete",
+                Size = UDim2.fromOffset(22, 22),
+                AnchorPoint = Vector2.new(1, 0.5),
+                Position = UDim2.new(1, -3, 0.5, 0),
+                ThemeTag = { ImageColor3 = "Text" },
+                Parent = frame,
+            }, { centred("x", 12, { ImageTransparency = 0.5 }) }, function()
+                Player:Remove(track)
+            end)
+        end
+        Creator.AddSignal(frame.MouseEnter, function()
+            if not entry.Active and not held then frame.BackgroundTransparency = 0.94 end
+        end)
+        Creator.AddSignal(frame.MouseLeave, function()
+            if not entry.Active then frame.BackgroundTransparency = 1 end
+        end)
+        Creator.AddSignal(frame.Activated, function()
+            if same(Player.Current, track) then
+                Player:Toggle()
+            else
+                Player:Play(track)
+            end
+        end)
+        return entry
+    end
+
+    local listed
+    local function signatureOf(tracks)
+        local keys = {}
+        for index, track in ipairs(tracks) do
+            keys[index] = keyOf(track)
+        end
+        return table.concat(keys, "\n"), keys
+    end
+
+    function Player:Rescan()
+        local tracks = {}
+        for _, item in ipairs(state.Ids) do
+            if tonumber(item.Id) then
+                tracks[#tracks + 1] = { Id = tonumber(item.Id), Name = item.Name or ("Audio " .. tostring(item.Id)) }
+            end
+        end
+        if isfolder and makefolder and listfiles then
+            local ok, files = pcall(function()
+                if not isfolder(folder) then makefolder(folder) end
+                return listfiles(folder)
+            end)
+            if ok then
+                table.sort(files)
+                for _, path in ipairs(files) do
+                    local name, extension = (path:match("([^/\\]+)$") or ""):match("^(.*)%.(%w+)$")
+                    if extension and EXTENSIONS[extension:lower()] then
+                        tracks[#tracks + 1] = { Path = path, Name = name }
+                    end
+                end
+            end
+        end
+        
+        local position, sorted = {}, {}
+        for index, key in ipairs(state.Order) do
+            position[key] = index
+        end
+        for index, track in ipairs(tracks) do
+            sorted[index] = { Track = track, At = position[keyOf(track)] or (#state.Order + index) }
+        end
+        table.sort(sorted, function(a, b) return a.At < b.At end)
+        for index, item in ipairs(sorted) do
+            tracks[index] = item.Track
+        end
+        Player.Tracks = tracks
+        if not view then return end
+        
+        local signature = signatureOf(tracks)
+        if signature ~= listed then
+            listed = signature
+            if held then
+                held.Ghost:Destroy()
+                held = nil
+                view.List.ScrollingEnabled = true
+                view.Gap.Visible = false
+            end
+            for _, entry in ipairs(rows) do
+                entry.Frame:Destroy()
+            end
+            table.clear(rows)
+            for order, track in ipairs(tracks) do
+                rows[order] = row(track, order)
+            end
+            view.List.CanvasSize = UDim2.fromOffset(0, #tracks * PITCH)
+        end
+        Player:Refresh()
+    end
+
+    
+    local function dragStep(dt)
+        local index = table.find(rows, held.Entry)
+        if not index then return end
+        follow()
+        local y = held.Centre.Y + held.Pointer.Y - held.Start.Y
+        local pitch = held.Height * PITCH / ROW_HEIGHT
+        local target = math.clamp(math.floor((y - view.Origin.AbsolutePosition.Y) / pitch) + 1, 1, #rows)
+        if target ~= index then
+            table.insert(rows, target, table.remove(rows, index))
+            table.insert(Player.Tracks, target, table.remove(Player.Tracks, index))
+            for place, entry in ipairs(rows) do
+                entry.Frame.LayoutOrder = place
+                Tween(entry.Frame, 0.14, { Position = slot(place) }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out):Play()
+            end
+            Tween(view.Gap, 0.14, { Position = slot(target) }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out):Play()
+        end
+        
+        local top = view.List.AbsolutePosition.Y
+        if y < top + 14 then
+            view.List.CanvasPosition -= Vector2.new(0, 180 * dt)
+        elseif y > top + view.List.AbsoluteSize.Y - 14 then
+            view.List.CanvasPosition += Vector2.new(0, 180 * dt)
+        end
+    end
+    local function drop()
+        local lifted = held
+        held = nil
+        view.List.ScrollingEnabled = true
+        local signature, keys = signatureOf(Player.Tracks)
+        listed = signature
+        state.Order = keys
+        store()
+        Player:Refresh()
+        
+        local index = table.find(rows, lifted.Entry) or 1
+        local pitch = lifted.Height * PITCH / ROW_HEIGHT
+        local landing = view.Origin.AbsolutePosition.Y + (index - 1) * pitch + lifted.Height / 2
+        Tween(lifted.Ghost, 0.15, { Position = onLayer(lifted.Centre.X, landing) }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out):Play()
+        Tween(lifted.Grow, 0.15, { Scale = 1 }):Play()
+        task.delay(0.16, function()
+            lifted.Ghost:Destroy()
+            if held and held.Entry == lifted.Entry then return end
+            lifted.Entry.Frame.Visible = true
+            if not held then view.Gap.Visible = false end
+        end)
+    end
+    
+    local function sameHand(input, moving)
+        if input == held.Input then return true end
+        return held.Input.UserInputType == Enum.UserInputType.MouseButton1
+            and input.UserInputType == (moving and Enum.UserInputType.MouseMovement or Enum.UserInputType.MouseButton1)
+    end
+    Creator.AddSignal(UserInputService.InputChanged, function(input)
+        if held and sameHand(input, true) then held.Pointer = Vector2.new(input.Position.X, input.Position.Y) end
+    end)
+    Creator.AddSignal(UserInputService.InputEnded, function(input)
+        if held and sameHand(input, false) then drop() end
+    end)
+    Creator.AddSignal(RunService.Heartbeat, function(dt)
+        if held then dragStep(dt) end
+    end)
+
+    function Player:Remove(track)
+        if track.Path then
+            
+            if not downloaded(track) then return end
+            table.remove(state.Links, table.find(state.Links, baseName(track.Path)))
+            if delfile then pcall(delfile, track.Path) end
+        else
+            for index, item in ipairs(state.Ids) do
+                if tonumber(item.Id) == track.Id then
+                    table.remove(state.Ids, index)
+                    break
+                end
+            end
+        end
+        store()
+        if same(Player.Current, track) then Player:Stop() end
+        Player:Rescan()
+    end
+
+    
+    local messageTicket = 0
+    local function say(message)
+        if not view then return end
+        messageTicket += 1
+        local mine = messageTicket
+        view.Input.PlaceholderText = message
+        task.delay(3, function()
+            if mine == messageTicket then view.Input.PlaceholderText = "Audio ID or .mp3 link" end
+        end)
+    end
+
+    
+    function Player:Add(id)
+        if not id then
+            say("Not an audio ID or link")
+            return
+        end
+        local existing = indexOf({ Id = id })
+        if existing then
+            Player:Play(Player.Tracks[existing])
+            return
+        end
+        say("Looking it up…")
+        task.spawn(function()
+            local ok, info = pcall(MarketplaceService.GetProductInfo, MarketplaceService, id)
+            if ok and info and info.AssetTypeId and info.AssetTypeId ~= 3 then
+                say("That ID is not a sound")
+                return
+            end
+            if indexOf({ Id = id }) then return end
+            table.insert(state.Ids, { Id = id, Name = ok and info and info.Name or ("Audio " .. string.format("%.0f", id)) })
+            store()
+            Player:Rescan()
+            say("Added")
+            local index = indexOf({ Id = id })
+            if index then Player:Play(Player.Tracks[index]) end
+        end)
+    end
+
+    
+    local fetching = false
+    function Player:AddLink(url)
+        for _, pattern in ipairs(STREAMING) do
+            if url:lower():match("^https?://[%w%.%-]*" .. pattern) then
+                say("Needs a direct .mp3 link")
+                return
+            end
+        end
+        if not (writefile and getcustomasset and isfile) then
+            say("Your executor can't save files")
+            return
+        end
+        if fetching then return end
+        fetching = true
+        say("Downloading…")
+        
+        url = url:gsub("^https://github%.com/([^/]+/[^/]+)/blob/", "https://raw.githubusercontent.com/%1/")
+        url = url:gsub("([%?&])dl=0", "%1dl=1")
+        task.spawn(function()
+            local ok, data = pcall(download, url)
+            fetching = false
+            if not ok or type(data) ~= "string" or #data == 0 then
+                say("Download failed")
+                return
+            end
+            local kind = audioKind(data)
+            if not kind then
+                say("That link isn't an audio file")
+                return
+            end
+            if #data > MAX_DOWNLOAD then
+                say("File is over 25 MB")
+                return
+            end
+            local saved, file = pcall(function()
+                if not isfolder(folder) then makefolder(folder) end
+                local name = linkName(url)
+                local candidate, copy = name .. "." .. kind, 1
+                while isfile(folder .. "/" .. candidate) do
+                    copy += 1
+                    candidate = name .. " " .. copy .. "." .. kind
+                end
+                writefile(folder .. "/" .. candidate, data)
+                return candidate
+            end)
+            if not saved then
+                say("Couldn't save the file")
+                return
+            end
+            table.insert(state.Links, file)
+            store()
+            Player:Rescan()
+            say("Added")
+            for _, track in ipairs(Player.Tracks) do
+                if track.Path and baseName(track.Path) == file then
+                    Player:Play(track)
+                    break
+                end
+            end
+        end)
+    end
+
+    
+    function Player:Submit(value)
+        value = value:match("^%s*(.-)%s*$")
+        if value == "" then return end
+        local isLink = value:lower():match("^https?://") ~= nil
+        if isLink and not value:lower():match("^https?://[%w%.%-]*roblox%.com/") then
+            Player:AddLink(value)
+        else
+            Player:Add(tonumber(value:match("%d%d%d%d+")))
+        end
+    end
+
+    
+    
+    local function place(viewport, size)
+        local screen = Window.Library.ScreenGui
+        local hub = Window.UIElements.Main
+        local scale = math.max(0.01, screen.UIScale.Scale)
+        local origin = (hub.AbsolutePosition - screen.AbsolutePosition) / scale
+        local right = origin.X + hub.AbsoluteSize.X / scale + 12
+        local left = origin.X - size.X - 12
+        local x = right + size.X <= viewport.X and right or (left >= 0 and left or viewport.X - size.X - 16)
+        return Vector2.new(x, origin.Y)
+    end
+
+    local function build()
+        local listOpen, colourOpen = false, false
+        local tracksBox, colourBox, addBox
+        local panel
+        local function arrange()
+            local y = CONTROLS
+            colourBox.Visible = colourOpen
+            if colourOpen then
+                colourBox.Position = UDim2.fromOffset(8, y + 2)
+                y += COLOUR_HEIGHT
+            end
+            tracksBox.Visible = listOpen
+            addBox.Visible = listOpen
+            if listOpen then
+                tracksBox.Position = UDim2.fromOffset(8, y + 2)
+                addBox.Position = UDim2.fromOffset(8, y + 124)
+                y += LIST_HEIGHT
+            end
+            panel:SetHeight(y)
+        end
+        panel = FloatingPanel(Window, {
+            Name = "Music",
+            Title = "NOW PLAYING",
+            Icon = "music",
+            Width = WIDTH,
+            Height = CONTROLS,
+            Place = place,
+            Accent = function()
+                return picked
+            end,
+            OnClose = function()
+                Player.Opened = false
+            end,
+            
+            CanDrag = function(point)
+                if not tracksBox or not tracksBox.Visible then return true end
+                local from, size = tracksBox.AbsolutePosition, tracksBox.AbsoluteSize
+                return not (point.X >= from.X and point.X <= from.X + size.X and point.Y >= from.Y and point.Y <= from.Y + size.Y)
+            end,
+            Buttons = {
+                {
+                    Name = "Colour",
+                    Icon = "palette",
+                    Callback = function()
+                        colourOpen = not colourOpen
+                        arrange()
+                    end,
+                },
+                {
+                    Name = "Tracks",
+                    Icon = "list-music",
+                    Callback = function()
+                        listOpen = not listOpen
+                        if listOpen then Player:Rescan() end
+                        arrange()
+                    end,
+                },
+            },
+        })
+        local body = panel.Body
+        local built = { Panel = panel }
+
+        local function round()
+            return New("UICorner", { CornerRadius = UDim.new(1, 0) })
+        end
+        local function dotted(name, size, colour, transparency, parent, children)
+            local frame = New("Frame", {
+                Name = name,
+                Size = UDim2.fromOffset(size, size),
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                Position = UDim2.fromScale(0.5, 0.5),
+                BackgroundColor3 = colour,
+                BackgroundTransparency = transparency,
+                BorderSizePixel = 0,
+                Parent = parent,
+            }, { round() })
+            for _, child in ipairs(children or {}) do
+                child.Parent = frame
+            end
+            return frame
+        end
+
+        
+        local art = New("Frame", {
+            Name = "Art",
+            Size = UDim2.fromOffset(56, 56),
+            Position = UDim2.fromOffset(14, 0),
+            BackgroundTransparency = 1,
+            Parent = body,
+        })
+        built.ArtGlow = panel.Soft(art, 30, 0, 0.8, 0.3)
+        local record = dotted("Record", 56, Color3.fromRGB(9, 9, 12), 0, art, {
+            New("UIStroke", { Color = WHITE, Transparency = 0.82 }),
+        })
+        for _, size in ipairs({ 46, 36 }) do
+            dotted("Groove", size, WHITE, 1, record, { New("UIStroke", { Color = WHITE, Transparency = 0.9 }) })
+        end
+        built.LabelTint = New("UIGradient", { Rotation = 45 })
+        dotted("Label", 26, WHITE, 0, record, { built.LabelTint })
+        built.Sheen = New("UIGradient", {
+            Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 1),
+                NumberSequenceKeypoint.new(0.3, 0.86),
+                NumberSequenceKeypoint.new(0.5, 1),
+                NumberSequenceKeypoint.new(0.7, 0.86),
+                NumberSequenceKeypoint.new(1, 1),
+            }),
+        })
+        dotted("Sheen", 54, WHITE, 0, record, { built.Sheen })
+        dotted("Hole", 6, Color3.fromRGB(9, 9, 12), 0, record)
+
+        built.Title = text("Nothing playing", 15, Enum.FontWeight.Bold, {
+            Name = "Title",
+            Size = UDim2.new(1, -96, 0, 20),
+            Position = UDim2.fromOffset(82, 9),
+            Parent = body,
+        })
+        built.Artist = text("", 12, Enum.FontWeight.Medium, {
+            Name = "Artist",
+            Size = UDim2.new(1, -96, 0, 16),
+            Position = UDim2.fromOffset(82, 31),
+            TextTransparency = 0.45,
+            Parent = body,
+        })
+
+        local stage = New("Frame", {
+            Name = "Bars",
+            Position = UDim2.fromOffset(14, 66),
+            Size = UDim2.new(1, -28, 0, 48),
+            BackgroundTransparency = 1,
+            Parent = body,
+        })
+        built.Bars = {}
+        for index = 1, BARS do
+            local bar = New("Frame", {
+                Name = "Bar",
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                Position = UDim2.fromScale((index - 0.5) / BARS, 0.5),
+                Size = UDim2.fromOffset(4, 4),
+                BackgroundColor3 = WHITE,
+                BackgroundTransparency = 0.5,
+                BorderSizePixel = 0,
+                Parent = stage,
+            }, { round() })
+            built.Bars[index] = { Level = 0, Band = band(index), Bar = bar }
+        end
+
+        local function stamp(name, anchor, x, alignment)
+            return text("0:00", 10, Enum.FontWeight.Medium, {
+                Name = name,
+                Size = UDim2.fromOffset(32, 16),
+                AnchorPoint = Vector2.new(anchor, 0),
+                Position = UDim2.new(anchor, x, 0, 120),
+                TextXAlignment = alignment,
+                TextTransparency = 0.4,
+                Parent = body,
+            })
+        end
+        built.Elapsed = stamp("Elapsed", 0, 14, Enum.TextXAlignment.Left)
+        built.Total = stamp("Total", 1, -14, Enum.TextXAlignment.Right)
+        built.Progress = slider({
+            Name = "Progress",
+            Size = UDim2.new(1, -104, 0, 16),
+            Position = UDim2.fromOffset(52, 120),
+            Parent = body,
+        }, function(ratio, finished)
+            if finished and sound.TimeLength > 0 then
+                sound.TimePosition = ratio * math.max(0, sound.TimeLength - 0.1)
+            end
+        end)
+
+        local function control(name, glyph, x, size, onPress)
+            local picture = centred(glyph, size)
+            local object = button(15, 1, 0.92, {
+                Name = name,
+                Size = UDim2.fromOffset(30, 30),
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                Position = UDim2.new(0.5, x, 0, 160),
+                ThemeTag = { ImageColor3 = "Text" },
+                Parent = body,
+            }, { picture }, onPress)
+            return object, picture
+        end
+        
+        local function lit(parent, glyph)
+            local group = New("Frame", {
+                Name = "Lit",
+                Size = UDim2.fromScale(1, 1),
+                BackgroundTransparency = 1,
+                Visible = false,
+                Parent = parent,
+            })
+            local picture = centred(glyph, 16, { Parent = group })
+            local dot = New("Frame", {
+                Size = UDim2.fromOffset(4, 4),
+                AnchorPoint = Vector2.new(0.5, 1),
+                Position = UDim2.new(0.5, 0, 1, 1),
+                BorderSizePixel = 0,
+                Parent = group,
+            }, { corner(2) })
+            return group, picture, dot
+        end
+        local shuffle, shuffleIcon = control("Shuffle", "shuffle", -98, 16, function()
+            state.Shuffle = not state.Shuffle
+            store()
+            Player:Refresh()
+        end)
+        control("Previous", "geist:skip-back-fill", -52, 16, function()
+            Player:Step(-1)
+        end)
+        control("Next", "geist:skip-forward-fill", 52, 16, function()
+            Player:Step(1)
+        end)
+        local loop, loopIcon = control("Loop", "repeat", 98, 16, function()
+            state.Loop = not state.Loop
+            sound.Looping = state.Loop
+            store()
+            Player:Refresh()
+        end)
+        built.ShuffleIcon, built.LoopIcon = shuffleIcon, loopIcon
+        local shufflePicture, shuffleDot, loopPicture, loopDot
+        built.ShuffleLit, shufflePicture, shuffleDot = lit(shuffle, "shuffle")
+        built.LoopLit, loopPicture, loopDot = lit(loop, "repeat")
+
+        local playGlow = New("Frame", {
+            Name = "PlayGlow",
+            Size = UDim2.fromOffset(44, 44),
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.new(0.5, 0, 0, 160),
+            BackgroundTransparency = 1,
+            Parent = body,
+        })
+        built.PlayGlow = panel.Soft(playGlow, 28, 2, 0.65, 0.25)
+        built.PlayIcon = centred("gravity:play-fill", 16, { ImageColor3 = WHITE })
+        local playTint = New("UIGradient", { Rotation = 60 })
+        button(22, 0, 0.12, {
+            Name = "Play",
+            Size = UDim2.fromOffset(44, 44),
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.new(0.5, 0, 0, 160),
+            ImageColor3 = WHITE,
+            ZIndex = 2,
+            Parent = body,
+        }, { playTint, built.PlayIcon }, function()
+            Player:Toggle()
+        end)
+
+        
+        local zone = New("Frame", {
+            Name = "VolumeZone",
+            Size = UDim2.fromOffset(22, 20),
+            Position = UDim2.fromOffset(12, 180),
+            BackgroundTransparency = 1,
+            Parent = body,
+        })
+        local reveal = New("Frame", {
+            Name = "Reveal",
+            Size = UDim2.fromOffset(0, 20),
+            Position = UDim2.fromOffset(24, 0),
+            BackgroundTransparency = 1,
+            ClipsDescendants = true,
+            Parent = zone,
+        })
+        local speaker = image("volume-2", 15, {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromScale(0.5, 0.5),
+            ImageTransparency = 0.35,
+        })
+        local mute = New("TextButton", {
+            Name = "Speaker",
+            Text = "",
+            AutoButtonColor = false,
+            Size = UDim2.fromOffset(22, 20),
+            BackgroundTransparency = 1,
+            Parent = zone,
+        }, { speaker })
+
+        local volume
+        local beforeMute = state.Volume > 0 and state.Volume or 0.5
+        local function setVolume(ratio)
+            state.Volume = ratio
+            fader.Volume = ratio
+            volume:Set(ratio)
+            setIcon(speaker, ratio <= 0 and "volume-x" or (ratio < 0.5 and "volume-1" or "volume-2"))
+        end
+        volume = slider({
+            Name = "Volume",
+            Size = UDim2.fromOffset(92, 20),
+            Position = UDim2.fromOffset(6, 0),
+            Parent = reveal,
+        }, function(ratio, finished)
+            setVolume(ratio)
+            if finished then
+                if ratio > 0 then beforeMute = ratio end
+                store()
+            end
+        end)
+        setVolume(state.Volume)
+
+        local open, openedAt, hideTicket = false, 0, 0
+        local function showVolume(show)
+            if show == open then return end
+            open = show
+            if show then openedAt = os.clock() end
+            zone.Size = UDim2.fromOffset(show and 128 or 22, 20)
+            Tween(reveal, 0.18, { Size = UDim2.fromOffset(show and 104 or 0, 20) }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out):Play()
+        end
+        
+        local function hideSoon(delay)
+            hideTicket += 1
+            local mine = hideTicket
+            task.delay(delay, function()
+                if mine ~= hideTicket then return end
+                if volume.Dragging then
+                    hideSoon(delay)
+                else
+                    showVolume(false)
+                end
+            end)
+        end
+        Creator.AddSignal(mute.MouseEnter, function()
+            hideTicket += 1
+            showVolume(true)
+            speaker.ImageTransparency = 0
+        end)
+        Creator.AddSignal(mute.MouseLeave, function()
+            speaker.ImageTransparency = 0.35
+        end)
+        Creator.AddSignal(zone.MouseEnter, function()
+            hideTicket += 1
+        end)
+        Creator.AddSignal(zone.MouseLeave, function()
+            hideSoon(0.4)
+        end)
+        
+        Creator.AddSignal(mute.Activated, function(input)
+            local touch = input and input.UserInputType == Enum.UserInputType.Touch
+            if touch then
+                hideSoon(3)
+                if not open or os.clock() - openedAt < 0.4 then
+                    showVolume(true)
+                    return
+                end
+            end
+            if state.Volume > 0 then
+                beforeMute = state.Volume
+                setVolume(0)
+            else
+                setVolume(beforeMute)
+            end
+            store()
+        end)
+
+        
+        colourBox = box("ColourBox", UDim2.fromOffset(8, CONTROLS + 2), 60, body)
+        colourBox.Visible = false
+        local rings = {}
+        local themeDot
+        local function choose(hex)
+            state.Accent = hex
+            useAccent()
+            store()
+            panel:Repaint()
+        end
+        for index = 0, #SWATCHES do
+            local hex = SWATCHES[index]
+            local swatch = New("TextButton", {
+                Name = hex and "Swatch" or "ThemeSwatch",
+                Text = "",
+                AutoButtonColor = false,
+                Size = UDim2.fromOffset(28, 28),
+                AnchorPoint = Vector2.new(0.5, 0),
+                Position = UDim2.new((index + 0.5) / (#SWATCHES + 1), 0, 0, 3),
+                BackgroundTransparency = 1,
+                Parent = colourBox,
+            })
+            local ring = New("UIStroke", { Color = WHITE, Thickness = 2, Enabled = false })
+            local dot = dotted("Dot", 18, hex and Color3.fromHex(hex) or WHITE, 0, swatch, { ring })
+            if not hex then
+                themeDot = dot
+                centred("rotate-ccw", 11, { ImageColor3 = WHITE, Parent = dot })
+            end
+            rings[index] = { Stroke = ring, Hex = hex }
+            Creator.AddSignal(swatch.Activated, function()
+                choose(hex)
+            end)
+        end
+        local hue = slider({
+            Name = "Hue",
+            Size = UDim2.new(1, -28, 0, 18),
+            Position = UDim2.fromOffset(14, 35),
+            Parent = colourBox,
+        }, function(ratio, finished)
+            local colour = Color3.fromHSV(math.min(ratio, 0.999), 0.78, 0.96)
+            state.Accent = "#" .. colour:ToHex()
+            useAccent()
+            panel:Repaint()
+            if finished then store() end
+        end, true)
+        local rainbow = {}
+        for step = 0, 6 do
+            rainbow[step + 1] = ColorSequenceKeypoint.new(step / 6, Color3.fromHSV(step % 6 / 6, 0.78, 0.96))
+        end
+        New("UIGradient", { Color = ColorSequence.new(rainbow), Parent = hue.Track })
+
+        tracksBox = box("TracksBox", UDim2.fromOffset(8, CONTROLS + 2), 118, body)
+        tracksBox.Visible = false
+        built.TracksBox = tracksBox
+        built.List = New("ScrollingFrame", {
+            Name = "List",
+            Size = UDim2.new(1, -4, 1, -8),
+            Position = UDim2.fromOffset(0, 4),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ScrollBarThickness = 3,
+            ScrollBarImageTransparency = 0.6,
+            ScrollingDirection = Enum.ScrollingDirection.Y,
+            CanvasSize = UDim2.new(),
+            Parent = tracksBox,
+        }, {
+            New("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 6) }),
+        })
+        built.Origin = New("Frame", {
+            Name = "Origin",
+            Size = UDim2.new(),
+            BackgroundTransparency = 1,
+            Parent = built.List,
+        })
+        built.Gap = New("Frame", {
+            Name = "Gap",
+            Size = UDim2.new(1, 0, 0, ROW_HEIGHT),
+            BackgroundColor3 = WHITE,
+            BackgroundTransparency = 0.95,
+            BorderSizePixel = 0,
+            Visible = false,
+            Parent = built.List,
+        }, { corner(7), New("UIStroke", { Color = WHITE, Transparency = 0.75 }) })
+
+        addBox = box("AddBox", UDim2.fromOffset(8, CONTROLS + 124), 30, body)
+        addBox.Visible = false
+        built.AddBox = addBox
+        local input = New("TextBox", {
+            Name = "Input",
+            Size = UDim2.new(1, -70, 1, 0),
+            Position = UDim2.fromOffset(10, 0),
+            BackgroundTransparency = 1,
+            Text = "",
+            PlaceholderText = "Audio ID or .mp3 link",
+            ClearTextOnFocus = false,
+            TextSize = 12,
+            FontFace = Font.new(Creator.Font, Enum.FontWeight.Medium),
+            TextXAlignment = Enum.TextXAlignment.Left,
+            ClipsDescendants = true,
+            ThemeTag = { TextColor3 = "Text", PlaceholderColor3 = "Placeholder" },
+            Parent = addBox,
+        })
+        built.Input = input
+        local function submit()
+            local value = input.Text
+            input.Text = ""
+            Player:Submit(value)
+        end
+        local addText = text("Add", 12, Enum.FontWeight.SemiBold, {
+            TextColor3 = WHITE,
+            Size = UDim2.fromScale(1, 1),
+            TextXAlignment = Enum.TextXAlignment.Center,
+        })
+        local addButton = button(7, 0, 0.2, {
+            Name = "AddButton",
+            Size = UDim2.fromOffset(52, 22),
+            AnchorPoint = Vector2.new(1, 0.5),
+            Position = UDim2.new(1, -4, 0.5, 0),
+            Parent = addBox,
+        }, { addText }, submit)
+        Creator.AddSignal(input.FocusLost, function(enterPressed)
+            if enterPressed then submit() end
+        end)
+
+        panel:OnPaint(function(palette)
+            local accent = palette.Accent
+            built.Accent = accent
+            local h, saturation, value = accent:ToHSV()
+            local partner = Color3.fromHSV((h + 0.11) % 1, saturation, math.min(1, value + 0.12))
+            
+            local pale = accent.R * 0.299 + accent.G * 0.587 + accent.B * 0.114 > 0.62
+            local ink = pale and Color3.fromRGB(16, 16, 20) or WHITE
+            for _, bar in ipairs(built.Bars) do
+                local t = (bar.Band - 1) / (BANDS - 1)
+                bar.Bar.BackgroundColor3 = Color3.fromHSV(
+                    (h + 0.11 * t) % 1,
+                    saturation * (1 - 0.3 * t),
+                    math.min(1, value + 0.1 + 0.2 * t)
+                )
+            end
+            built.Progress:Tint(accent)
+            volume:Tint(accent)
+            playTint.Color = ColorSequence.new(accent:Lerp(WHITE, 0.12), partner)
+            built.PlayIcon.ImageColor3 = ink
+            built.PlayGlow.ImageColor3 = accent
+            built.ArtGlow.ImageColor3 = accent
+            built.LabelTint.Color = ColorSequence.new(accent, partner)
+            local bright = accent:Lerp(palette.Text, 0.15)
+            shufflePicture.ImageColor3, shuffleDot.BackgroundColor3 = bright, bright
+            loopPicture.ImageColor3, loopDot.BackgroundColor3 = bright, bright
+            addButton.ImageColor3 = accent
+            addText.TextColor3 = ink
+            themeDot.BackgroundColor3 = palette.Text:Lerp(Color3.new(0, 0, 0), 0.55)
+            for _, ring in pairs(rings) do
+                ring.Stroke.Enabled = ring.Hex == state.Accent
+            end
+            if state.Accent then
+                hue:Set((Color3.fromHex(state.Accent):ToHSV()))
+            end
+        end)
+        return built
+    end
+
+    
+    local ceiling, spin = 0.12, 0
+    local function animate(dt)
+        local spectrum = sound.IsPlaying and analyzer:GetSpectrum() or nil
+        local heard, top = {}, 0
+        for index = 1, BANDS do
+            local value = 0
+            if spectrum then
+                for bin = EDGES[index], EDGES[index + 1] - 1 do
+                    value = math.max(value, spectrum[bin] or 0)
+                end
+            end
+            
+            heard[index] = math.sqrt(value * (1 + 14 * (index - 1) / (BANDS - 1)))
+            top = math.max(top, heard[index])
+        end
+        ceiling = math.max(ceiling * (1 - math.min(1, dt * 0.3)), top, 0.12)
+        local bass = 0
+        for _, bar in ipairs(view.Bars) do
+            local target = math.clamp(heard[bar.Band] / ceiling, 0, 1)
+            if target > bar.Level then
+                bar.Level += (target - bar.Level) * math.min(1, dt * 26)
+            else
+                bar.Level = math.max(target, bar.Level - dt * 2.2)
+            end
+            bar.Bar.Size = UDim2.fromOffset(4, 4 + bar.Level * (BAR_HEIGHT - 4))
+            bar.Bar.BackgroundTransparency = 0.45 * (1 - bar.Level)
+            if bar.Band <= 3 then bass += bar.Level / 6 end
+        end
+        view.ArtGlow.ImageTransparency = 0.85 - 0.45 * bass
+        view.PlayGlow.ImageTransparency = 0.75 - 0.4 * bass
+        if sound.IsPlaying then
+            spin = (spin + dt * 110) % 360
+            view.Sheen.Rotation = spin
+            view.LabelTint.Rotation = spin
+        end
+    end
+
+    function Player:Open()
+        if not view then
+            view = build()
+        end
+        Player.Opened = true
+        Player:Rescan()
+        view.Panel:Show()
+    end
+
+    function Player:Close()
+        Player.Opened = false
+        if view then view.Panel:Hide() end
+    end
+
+    Creator.AddSignal(sound.Ended, function()
+        if not sound.Looping then Player:Step(1) end
+    end)
+    Creator.AddSignal(RunService.Heartbeat, function(dt)
+        
+        if not view or not view.Panel.Visible or view.Panel.Collapsed then return end
+        animate(dt)
+        view.Elapsed.Text = clock(sound.TimePosition)
+        view.Total.Text = clock(sound.TimeLength)
+        if not view.Progress.Dragging then
+            local total = sound.TimeLength
+            view.Progress:Set(total > 0 and sound.TimePosition / total or 0)
+        end
+        setIcon(view.PlayIcon, sound.IsPlaying and "gravity:pause-fill" or "gravity:play-fill")
+    end)
+
+    Player.Sound = sound
+    Player.Analyzer = analyzer
+    Player:Rescan()
+    return Player
+end
+end function __DARKLUA_BUNDLE_MODULES.aB()
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local RunService = game:GetService("RunService")
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -38889,7 +41829,7 @@ return function(window, tab, options)
     end)
     return paragraph
 end
-end function __DARKLUA_BUNDLE_MODULES.ax()
+end function __DARKLUA_BUNDLE_MODULES.aC()
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local HttpService = game:GetService("HttpService")
 
@@ -38940,7 +41880,7 @@ return function(window, tab, options)
     end
     return controller
 end
-end function __DARKLUA_BUNDLE_MODULES.ay()
+end function __DARKLUA_BUNDLE_MODULES.aD()
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local HttpService = game:GetService("HttpService")
 
@@ -39013,6 +41953,46 @@ return function(window, tab, options)
     })
     return controller
 end
+end function __DARKLUA_BUNDLE_MODULES.aE()
+
+
+
+return function(Window, config)
+    local function options(value)
+        return type(value) == "table" and value or nil
+    end
+    Window.Extras = {}
+    Window.Features = {
+        ScriptHub = config.ScriptHub ~= nil and config.ScriptHub ~= false,
+        MusicPlayer = config.MusicPlayer ~= nil and config.MusicPlayer ~= false,
+        AntiAfk = config.AntiAfk == true,
+    }
+
+    if Window.Features.ScriptHub then
+        local scripts = Window:ScriptHub(options(config.ScriptHub))
+        Window.Extras.Scripts = scripts
+        Window:CreateTopbarButton("Scripts", "gamepad-2", function()
+            scripts:Open()
+        end, 990)
+    end
+    if Window.Features.MusicPlayer then
+        local music = Window:MusicPlayer(options(config.MusicPlayer))
+        Window.Extras.Music = music
+        
+        Window:CreateTopbarButton("Music", "music", function()
+            if music.Opened then
+                music:Close()
+            else
+                music:Open()
+            end
+        end, 989)
+    end
+    if Window.Features.AntiAfk then
+        Window:CreateTopbarButton("AntiAfk", "shield-check", function()
+            Window:ToggleAntiAfk()
+        end, 988)
+    end
+end
 end end
 local WindUI = {
     Name = "H4xUI",
@@ -39043,17 +42023,17 @@ local WindUI = {
 local HttpService = game:GetService("HttpService")
 local Storage = __DARKLUA_BUNDLE_MODULES.load('i')
 local Assets = __DARKLUA_BUNDLE_MODULES.load('j')
-local Preferences = __DARKLUA_BUNDLE_MODULES.load('t')
-local Runtime = __DARKLUA_BUNDLE_MODULES.load('u')
-local WindowDefaults = __DARKLUA_BUNDLE_MODULES.load('v')
+local Preferences = __DARKLUA_BUNDLE_MODULES.load('w')
+local Runtime = __DARKLUA_BUNDLE_MODULES.load('x')
+local WindowDefaults = __DARKLUA_BUNDLE_MODULES.load('y')
 
 
-local Package = HttpService:JSONDecode(__DARKLUA_BUNDLE_MODULES.load('w'))
+local Package = HttpService:JSONDecode(__DARKLUA_BUNDLE_MODULES.load('z'))
 if Package then
     WindUI.Version = Package.version
 end
 
-local KeySystem = __DARKLUA_BUNDLE_MODULES.load('A')
+local KeySystem = __DARKLUA_BUNDLE_MODULES.load('D')
 
 local ServicesModule = WindUI.Services
 
@@ -39064,7 +42044,7 @@ local New = Creator.New
 local Tween = Creator.Tween
 
 
-local Acrylic = __DARKLUA_BUNDLE_MODULES.load('E')
+local Acrylic = __DARKLUA_BUNDLE_MODULES.load('H')
 
 local LocalPlayer = game:GetService("Players") and game:GetService("Players").LocalPlayer or nil
 
@@ -39116,7 +42096,7 @@ WindUI.DropdownGui = New("ScreenGui", {
 ProtectGui(WindUI.ScreenGui)
 ProtectGui(WindUI.NotificationGui)
 ProtectGui(WindUI.DropdownGui)
-WindUI.NotificationAudio = __DARKLUA_BUNDLE_MODULES.load('F').new(WindUI.NotificationGui)
+WindUI.NotificationAudio = __DARKLUA_BUNDLE_MODULES.load('I').new(WindUI.NotificationGui)
 
 Creator.Init(WindUI)
 
@@ -39273,11 +42253,11 @@ end
 
 function WindUI:Popup(PopupConfig)
     PopupConfig.WindUI = WindUI
-    return __DARKLUA_BUNDLE_MODULES.load('G').new(PopupConfig)
+    return __DARKLUA_BUNDLE_MODULES.load('J').new(PopupConfig)
 end
 
 
-WindUI.Themes = __DARKLUA_BUNDLE_MODULES.load('J')(WindUI)
+WindUI.Themes = __DARKLUA_BUNDLE_MODULES.load('M')(WindUI)
 
 Creator.Themes = WindUI.Themes
 
@@ -39292,7 +42272,7 @@ function WindUI:Text(value, color)
 end
 
 function WindUI:CreateWindow(Config)
-    local CreateWindow = __DARKLUA_BUNDLE_MODULES.load('at')
+    local CreateWindow = __DARKLUA_BUNDLE_MODULES.load('aw')
     if WindUI.Window then
         warn("You cannot create more than one window")
         return
@@ -39386,16 +42366,22 @@ function WindUI:CreateWindow(Config)
     Preferences.Attach(Window, WindUI, Config, settings, hadSaved, folderPath)
     Runtime.Register(folderPath, Window)
     function Window:SettingsTab(options)
-        return __DARKLUA_BUNDLE_MODULES.load('av')(Window, options)
+        return __DARKLUA_BUNDLE_MODULES.load('ay')(Window, options)
+    end
+    function Window:ScriptHub(options)
+        return __DARKLUA_BUNDLE_MODULES.load('az')(Window, options)
+    end
+    function Window:MusicPlayer(options)
+        return __DARKLUA_BUNDLE_MODULES.load('aA')(Window, options)
     end
     function Window:SessionStats(tab, options)
-        return __DARKLUA_BUNDLE_MODULES.load('aw')(Window, tab, options)
+        return __DARKLUA_BUNDLE_MODULES.load('aB')(Window, tab, options)
     end
     function Window:Community(tab, options)
-        return __DARKLUA_BUNDLE_MODULES.load('ax')(Window, tab, options)
+        return __DARKLUA_BUNDLE_MODULES.load('aC')(Window, tab, options)
     end
     function Window:Feedback(tab, options)
-        return __DARKLUA_BUNDLE_MODULES.load('ay')(Window, tab, options)
+        return __DARKLUA_BUNDLE_MODULES.load('aD')(Window, tab, options)
     end
     function Window:CopyText(link, options)
         options = options or {}
@@ -39453,6 +42439,9 @@ function WindUI:CreateWindow(Config)
     
     
     
+    
+    local addExtras = __DARKLUA_BUNDLE_MODULES.load('aE')
+    addExtras(Window, Config)
     return Window
 end
 

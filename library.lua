@@ -30583,6 +30583,22 @@ end
 
 return ConfigManager
 end function __DARKLUA_BUNDLE_MODULES.S()
+
+
+local SIZE, GAP = 36, 9
+local MIN_SIZE, MIN_GAP = 26, 2
+
+
+return function(room, count)
+    if count < 1 or room >= count * SIZE + (count - 1) * GAP then
+        return SIZE, GAP
+    end
+    local spaces = math.max(1, count - 1)
+    local gap = math.max(MIN_GAP, math.min(GAP, math.floor((room - count * SIZE) / spaces)))
+    local size = math.max(MIN_SIZE, math.min(SIZE, math.floor((room - (count - 1) * gap) / count)))
+    return size, gap
+end
+end function __DARKLUA_BUNDLE_MODULES.T()
 local OpenButton = {}
 
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
@@ -30930,7 +30946,7 @@ end
 
 
 
-return OpenButton end function __DARKLUA_BUNDLE_MODULES.T()
+return OpenButton end function __DARKLUA_BUNDLE_MODULES.U()
 local SectionState = {}
 
 local function segment(value)
@@ -30971,7 +30987,7 @@ function SectionState.Bind(window, controller, config, parent, kind)
 end
 
 return SectionState
-end function __DARKLUA_BUNDLE_MODULES.U()
+end function __DARKLUA_BUNDLE_MODULES.V()
 local ToolTip = {}
 
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
@@ -31112,7 +31128,7 @@ end
 
 
 
-return ToolTip end function __DARKLUA_BUNDLE_MODULES.V()
+return ToolTip end function __DARKLUA_BUNDLE_MODULES.W()
 local Text = __DARKLUA_BUNDLE_MODULES.load('a')
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local New = Creator.New
@@ -31799,7 +31815,7 @@ return function(Config)
     
     return Element
 end
-end function __DARKLUA_BUNDLE_MODULES.W()
+end function __DARKLUA_BUNDLE_MODULES.X()
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local New = Creator.New
 
@@ -31819,7 +31835,7 @@ function Element:New(ElementConfig)
         
         Locked = ElementConfig.Locked or false,  
     }  
-    local Paragraph = __DARKLUA_BUNDLE_MODULES.load('V')(ElementConfig)  
+    local Paragraph = __DARKLUA_BUNDLE_MODULES.load('W')(ElementConfig)  
       
     ParagraphModule.ParagraphFrame = Paragraph  
     if ElementConfig.Buttons and #ElementConfig.Buttons > 0 then  
@@ -31847,7 +31863,7 @@ function Element:New(ElementConfig)
     
 end
 
-return Element end function __DARKLUA_BUNDLE_MODULES.X()
+return Element end function __DARKLUA_BUNDLE_MODULES.Y()
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local New = Creator.New
 
@@ -31886,7 +31902,7 @@ function Element:New(Config)
         Parent = slot,
     })
     
-    Button.ButtonFrame = __DARKLUA_BUNDLE_MODULES.load('V')({
+    Button.ButtonFrame = __DARKLUA_BUNDLE_MODULES.load('W')({
         Title = Button.Title,
         Desc = Button.Desc,
         Parent = slot,
@@ -32014,7 +32030,7 @@ function Element:New(Config)
     return Button.__type, Button
 end
 
-return Element end function __DARKLUA_BUNDLE_MODULES.Y()
+return Element end function __DARKLUA_BUNDLE_MODULES.Z()
 local Toggle = {}
 
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
@@ -32142,7 +32158,7 @@ function Toggle.New(Value, Icon, Parent, Callback)
 end
 
 
-return Toggle end function __DARKLUA_BUNDLE_MODULES.Z()
+return Toggle end function __DARKLUA_BUNDLE_MODULES._()
 local Checkbox = {}
 
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
@@ -32236,13 +32252,13 @@ function Checkbox.New(Value, Icon, Parent, Callback)
 end
 
 
-return Checkbox end function __DARKLUA_BUNDLE_MODULES._()
+return Checkbox end function __DARKLUA_BUNDLE_MODULES.aa()
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local New = Creator.New
 local Tween = Creator.Tween
 
-local CreateToggle = __DARKLUA_BUNDLE_MODULES.load('Y').New
-local CreateCheckbox = __DARKLUA_BUNDLE_MODULES.load('Z').New
+local CreateToggle = __DARKLUA_BUNDLE_MODULES.load('Z').New
+local CreateCheckbox = __DARKLUA_BUNDLE_MODULES.load('_').New
 
 local Element = {}
 
@@ -32258,7 +32274,7 @@ function Element:New(Config)
         Callback = Config.Callback or function() end,
         UIElements = {}
     }
-    Toggle.ToggleFrame = __DARKLUA_BUNDLE_MODULES.load('V')({
+    Toggle.ToggleFrame = __DARKLUA_BUNDLE_MODULES.load('W')({
         Title = Toggle.Title,
         Desc = Toggle.Desc,
         
@@ -32329,7 +32345,7 @@ function Element:New(Config)
     return Toggle.__type, Toggle
 end
 
-return Element end function __DARKLUA_BUNDLE_MODULES.aa()
+return Element end function __DARKLUA_BUNDLE_MODULES.ab()
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local New = Creator.New
 local Tween = Creator.Tween
@@ -32383,7 +32399,7 @@ function Element:New(Config)
         return math.floor(rawValue / Slider.Step + 0.5) * Slider.Step
     end
     
-    Slider.SliderFrame = __DARKLUA_BUNDLE_MODULES.load('V')({
+    Slider.SliderFrame = __DARKLUA_BUNDLE_MODULES.load('W')({
         Title = Slider.Title,
         Desc = Slider.Desc,
         Parent = Config.Parent,
@@ -32599,7 +32615,7 @@ function Element:New(Config)
 end
 
 return Element
-end function __DARKLUA_BUNDLE_MODULES.ab()
+end function __DARKLUA_BUNDLE_MODULES.ac()
 local UserInputService = game:GetService("UserInputService")
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local New = Creator.New
@@ -32621,7 +32637,7 @@ function Element:New(Config)
     }
     local CanCallback = true
     local PendingKey
-    Keybind.KeybindFrame = __DARKLUA_BUNDLE_MODULES.load('V')({
+    Keybind.KeybindFrame = __DARKLUA_BUNDLE_MODULES.load('W')({
         Title = Keybind.Title, Desc = Keybind.Desc, Parent = Config.Parent,
         TextOffset = 85, Hover = Keybind.CanChange, Tab = Config.Tab,
         Index = Config.Index, Window = Config.Window, ElementTable = Keybind,
@@ -32709,7 +32725,7 @@ function Element:New(Config)
 end
 
 return Element
-end function __DARKLUA_BUNDLE_MODULES.ac()
+end function __DARKLUA_BUNDLE_MODULES.ad()
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local New = Creator.New
 local Tween = Creator.Tween
@@ -32742,7 +32758,7 @@ function Element:New(Config)
     
     local CanCallback = true
 
-    Input.InputFrame = __DARKLUA_BUNDLE_MODULES.load('V')({
+    Input.InputFrame = __DARKLUA_BUNDLE_MODULES.load('W')({
         Title = Input.Title,
         Desc = Input.Desc,
         Parent = Config.Parent,
@@ -32821,7 +32837,7 @@ function Element:New(Config)
 end
 
 return Element
-end function __DARKLUA_BUNDLE_MODULES.ad()
+end function __DARKLUA_BUNDLE_MODULES.ae()
 local DropdownMenu = {}
 
 local UserInputService = game:GetService("UserInputService")
@@ -33416,13 +33432,13 @@ end
 
 
 return DropdownMenu
-end function __DARKLUA_BUNDLE_MODULES.ae()
+end function __DARKLUA_BUNDLE_MODULES.af()
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local New = Creator.New
 local Tween = Creator.Tween
 
 local CreateLabel = __DARKLUA_BUNDLE_MODULES.load('N').New
-local CreateDropdown = __DARKLUA_BUNDLE_MODULES.load('ad').New
+local CreateDropdown = __DARKLUA_BUNDLE_MODULES.load('ae').New
 
 
 local Element = {
@@ -33463,7 +33479,7 @@ function Element:New(Config)
     end
     
     
-    Dropdown.DropdownFrame = __DARKLUA_BUNDLE_MODULES.load('V')({
+    Dropdown.DropdownFrame = __DARKLUA_BUNDLE_MODULES.load('W')({
         Title = Dropdown.Title,
         Desc = Dropdown.Desc,
         Parent = Config.Parent,
@@ -33534,7 +33550,7 @@ function Element:New(Config)
     return Dropdown.__type, Dropdown
 end
 
-return Element end function __DARKLUA_BUNDLE_MODULES.af()
+return Element end function __DARKLUA_BUNDLE_MODULES.ag()
 
 
 
@@ -33706,14 +33722,14 @@ function highlighter.run(source)
 	return table.concat(highlighted)
 end
 
-return highlighter end function __DARKLUA_BUNDLE_MODULES.ag()
+return highlighter end function __DARKLUA_BUNDLE_MODULES.ah()
 local Code = {}
 
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local New = Creator.New
 local Tween = Creator.Tween
 
-local Highlighter = __DARKLUA_BUNDLE_MODULES.load('af')
+local Highlighter = __DARKLUA_BUNDLE_MODULES.load('ag')
 
 function Code.New(Code, Title, Parent, Callback, UIScale)
     local CodeModule = {
@@ -33917,12 +33933,12 @@ end
 
 
 return Code
-end function __DARKLUA_BUNDLE_MODULES.ah()
+end function __DARKLUA_BUNDLE_MODULES.ai()
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local New = Creator.New
 
 
-local CodeComponent = __DARKLUA_BUNDLE_MODULES.load('ag')
+local CodeComponent = __DARKLUA_BUNDLE_MODULES.load('ah')
 
 local Element = {}
 
@@ -33979,7 +33995,7 @@ function Element:New(Config)
     return Code.__type, Code
 end
 
-return Element end function __DARKLUA_BUNDLE_MODULES.ai()
+return Element end function __DARKLUA_BUNDLE_MODULES.aj()
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local New = Creator.New
 local Tween = Creator.Tween
@@ -34627,7 +34643,7 @@ function Element:New(Config)
     
     if Config.Window.NewElements then Element.UICorner = 14 end
     
-    Colorpicker.ColorpickerFrame = __DARKLUA_BUNDLE_MODULES.load('V')({
+    Colorpicker.ColorpickerFrame = __DARKLUA_BUNDLE_MODULES.load('W')({
         Title = Colorpicker.Title,
         Desc = Colorpicker.Desc,
         Parent = Config.Parent,
@@ -34698,9 +34714,9 @@ function Element:New(Config)
     return Colorpicker.__type, Colorpicker
 end
 
-return Element end function __DARKLUA_BUNDLE_MODULES.aj()
+return Element end function __DARKLUA_BUNDLE_MODULES.ak()
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
-local SectionState = __DARKLUA_BUNDLE_MODULES.load('T')
+local SectionState = __DARKLUA_BUNDLE_MODULES.load('U')
 local New = Creator.New
 local Tween = Creator.Tween
 
@@ -35336,7 +35352,7 @@ function Element:New(Config)
     return Section.__type, Section
 end
 
-return Element end function __DARKLUA_BUNDLE_MODULES.ak()
+return Element end function __DARKLUA_BUNDLE_MODULES.al()
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local New = Creator.New
 
@@ -35363,7 +35379,7 @@ function Element:New(Config)
     return "Divider", { __type = "Divider", ElementFrame = MainDivider }
 end
 
-return Element end function __DARKLUA_BUNDLE_MODULES.al()
+return Element end function __DARKLUA_BUNDLE_MODULES.am()
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local New = Creator.New
 
@@ -35379,7 +35395,7 @@ function Element:New(Config)
     return "Space", { __type = "Space", ElementFrame = MainSpace}
 end
 
-return Element end function __DARKLUA_BUNDLE_MODULES.am()
+return Element end function __DARKLUA_BUNDLE_MODULES.an()
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local New = Creator.New
 
@@ -35446,7 +35462,7 @@ function Element:New(Config)
     return ImageModule.__type, ImageModule
 end
 
-return Element end function __DARKLUA_BUNDLE_MODULES.an()
+return Element end function __DARKLUA_BUNDLE_MODULES.ao()
 local Text = __DARKLUA_BUNDLE_MODULES.load('a')
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local New = Creator.New
@@ -35821,7 +35837,7 @@ function Element:New(Config)
 end
 
 return Element
-end function __DARKLUA_BUNDLE_MODULES.ao()
+end function __DARKLUA_BUNDLE_MODULES.ap()
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local New = Creator.New
 
@@ -36151,24 +36167,24 @@ function Element:New(Config)
 end
 
 return Element
-end function __DARKLUA_BUNDLE_MODULES.ap()
+end function __DARKLUA_BUNDLE_MODULES.aq()
 return {
     Elements = {
-        Paragraph   = __DARKLUA_BUNDLE_MODULES.load('W'),
-        Button      = __DARKLUA_BUNDLE_MODULES.load('X'),
-        Toggle      = __DARKLUA_BUNDLE_MODULES.load('_'),
-        Slider      = __DARKLUA_BUNDLE_MODULES.load('aa'),
-        Keybind     = __DARKLUA_BUNDLE_MODULES.load('ab'),
-        Input       = __DARKLUA_BUNDLE_MODULES.load('ac'),
-        Dropdown    = __DARKLUA_BUNDLE_MODULES.load('ae'),
-        Code        = __DARKLUA_BUNDLE_MODULES.load('ah'),
-        Colorpicker = __DARKLUA_BUNDLE_MODULES.load('ai'),
-        Section     = __DARKLUA_BUNDLE_MODULES.load('aj'),
-        Divider     = __DARKLUA_BUNDLE_MODULES.load('ak'),
-        Space       = __DARKLUA_BUNDLE_MODULES.load('al'),
-        Image       = __DARKLUA_BUNDLE_MODULES.load('am'),
-        Header      = __DARKLUA_BUNDLE_MODULES.load('an'),
-        QuickAccess = __DARKLUA_BUNDLE_MODULES.load('ao'),
+        Paragraph   = __DARKLUA_BUNDLE_MODULES.load('X'),
+        Button      = __DARKLUA_BUNDLE_MODULES.load('Y'),
+        Toggle      = __DARKLUA_BUNDLE_MODULES.load('aa'),
+        Slider      = __DARKLUA_BUNDLE_MODULES.load('ab'),
+        Keybind     = __DARKLUA_BUNDLE_MODULES.load('ac'),
+        Input       = __DARKLUA_BUNDLE_MODULES.load('ad'),
+        Dropdown    = __DARKLUA_BUNDLE_MODULES.load('af'),
+        Code        = __DARKLUA_BUNDLE_MODULES.load('ai'),
+        Colorpicker = __DARKLUA_BUNDLE_MODULES.load('aj'),
+        Section     = __DARKLUA_BUNDLE_MODULES.load('ak'),
+        Divider     = __DARKLUA_BUNDLE_MODULES.load('al'),
+        Space       = __DARKLUA_BUNDLE_MODULES.load('am'),
+        Image       = __DARKLUA_BUNDLE_MODULES.load('an'),
+        Header      = __DARKLUA_BUNDLE_MODULES.load('ao'),
+        QuickAccess = __DARKLUA_BUNDLE_MODULES.load('ap'),
     },
     Load = function(tbl, Container, Elements, Window, WindUI, OnElementCreateFunction, ElementsModule, UIScale, Tab)
         for name, module in next, Elements do
@@ -36312,7 +36328,7 @@ return {
     end,
     
 }
-end function __DARKLUA_BUNDLE_MODULES.aq()
+end function __DARKLUA_BUNDLE_MODULES.ar()
 local HttpService = game:GetService("HttpService")
 local Storage = __DARKLUA_BUNDLE_MODULES.load('i')
 local Text = __DARKLUA_BUNDLE_MODULES.load('a')
@@ -36440,16 +36456,16 @@ return function(tab, window, options)
     controller:Refresh()
     return controller
 end
-end function __DARKLUA_BUNDLE_MODULES.ar()
+end function __DARKLUA_BUNDLE_MODULES.as()
 local UserInputService = game:GetService("UserInputService")
 local Mouse = game.Players.LocalPlayer:GetMouse()
 
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
-local SectionState = __DARKLUA_BUNDLE_MODULES.load('T')
+local SectionState = __DARKLUA_BUNDLE_MODULES.load('U')
 local New = Creator.New
 local Tween = Creator.Tween
 
-local CreateToolTip = __DARKLUA_BUNDLE_MODULES.load('U').New
+local CreateToolTip = __DARKLUA_BUNDLE_MODULES.load('V').New
 local CreateScrollSlider = __DARKLUA_BUNDLE_MODULES.load('O').New
 
 
@@ -36822,14 +36838,14 @@ function TabModule.New(Config, UIScale)
     
 	
 	
-    Tab.ElementsModule = __DARKLUA_BUNDLE_MODULES.load('ap')
+    Tab.ElementsModule = __DARKLUA_BUNDLE_MODULES.load('aq')
     
     Tab.ElementsModule.Load(Tab, Tab.UIElements.ContainerFrame, Tab.ElementsModule.Elements, Window, WindUI, nil, Tab.ElementsModule, UIScale)
     
     
     
     function Tab:Changelog(options)
-        return __DARKLUA_BUNDLE_MODULES.load('aq')(Tab, Window, options)
+        return __DARKLUA_BUNDLE_MODULES.load('ar')(Tab, Window, options)
     end
 
     function Tab:LockAll()
@@ -36968,16 +36984,16 @@ function TabModule:SelectTab(TabIndex)
 end
 
 return TabModule
-end function __DARKLUA_BUNDLE_MODULES.as()
+end function __DARKLUA_BUNDLE_MODULES.at()
 local Section = {}
 
 
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
-local SectionState = __DARKLUA_BUNDLE_MODULES.load('T')
+local SectionState = __DARKLUA_BUNDLE_MODULES.load('U')
 local New = Creator.New
 local Tween = Creator.Tween
 
-local TabModule = __DARKLUA_BUNDLE_MODULES.load('ar')
+local TabModule = __DARKLUA_BUNDLE_MODULES.load('as')
 
 function Section.New(SectionConfig, Parent, Folder, UIScale, Window)
     local SectionModule = {
@@ -37148,7 +37164,7 @@ end
 
 
 return Section
-end function __DARKLUA_BUNDLE_MODULES.at()
+end function __DARKLUA_BUNDLE_MODULES.au()
 local SearchIndex = {}
 
 local function normalize(value)
@@ -37188,7 +37204,7 @@ function SearchIndex.Query(tabs, query)
 end
 
 return SearchIndex
-end function __DARKLUA_BUNDLE_MODULES.au()
+end function __DARKLUA_BUNDLE_MODULES.av()
 return { 
     Tab         = "table-of-contents",
     Paragraph   = "type",
@@ -37200,7 +37216,7 @@ return {
     Dropdown    = "chevrons-up-down",
     Code        = "terminal",
     Colorpicker = "palette",
-}end function __DARKLUA_BUNDLE_MODULES.av()
+}end function __DARKLUA_BUNDLE_MODULES.aw()
 local UserInputService = game:GetService("UserInputService")
 
 local SearchBar = {
@@ -37210,7 +37226,7 @@ local SearchBar = {
 
 
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
-local SearchIndex = __DARKLUA_BUNDLE_MODULES.load('at')
+local SearchIndex = __DARKLUA_BUNDLE_MODULES.load('au')
 local New = Creator.New
 local Tween = Creator.Tween
 
@@ -37223,7 +37239,7 @@ function SearchBar.new(TabModule, Parent, OnClose)
         Width = 400,
         MaxHeight = 380,
         
-        Icons = __DARKLUA_BUNDLE_MODULES.load('au')
+        Icons = __DARKLUA_BUNDLE_MODULES.load('av')
     }
     
     
@@ -37677,7 +37693,7 @@ function SearchBar.new(TabModule, Parent, OnClose)
 end
 
 return SearchBar
-end function __DARKLUA_BUNDLE_MODULES.aw()
+end function __DARKLUA_BUNDLE_MODULES.ax()
 
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
@@ -38456,9 +38472,34 @@ New("Frame", {
     })
     
     local Topbar = Window.UIElements.Main.Main.Topbar
+    local TopbarFit = __DARKLUA_BUNDLE_MODULES.load('S')
+    local TagList = Topbar.Center:FindFirstChildOfClass("UIListLayout")
+    local RightList = Topbar.Right:FindFirstChildOfClass("UIListLayout")
+    
+    local function fitTopbarButtons(scale, leftWidth)
+        local buttons = {}
+        for _, child in ipairs(Topbar.Right:GetChildren()) do
+            if child:IsA("GuiObject") and child.Visible then
+                table.insert(buttons, child)
+            end
+        end
+        local tagsWidth = TagList.AbsoluteContentSize.X / scale
+        
+        local room = Topbar.AbsoluteSize.X / scale - (Window.UIPadding * 3) - 8 - leftWidth - tagsWidth
+        local size, gap = TopbarFit(tagsWidth > 0 and room or math.huge, #buttons)
+        for _, button in ipairs(buttons) do
+            if button.Size.X.Offset ~= size then
+                button.Size = UDim2.new(0, size, 0, size)
+            end
+        end
+        if RightList.Padding.Offset ~= gap then
+            RightList.Padding = UDim.new(0, gap)
+        end
+    end
     local function updateTagBounds()
         local scale = math.max(0.01, Config.WindUI.ScreenGui.UIScale.Scale)
         local LeftWidth = Topbar.Left.AbsoluteSize.X / scale
+        fitTopbarButtons(scale, LeftWidth)
         local RightWidth = Topbar.Right.AbsoluteSize.X / scale
         Window.UIElements.Main.Main.Topbar.Center.Position = UDim2.new(
             0,
@@ -38476,6 +38517,9 @@ New("Frame", {
     Creator.AddSignal(Topbar.Left:GetPropertyChangedSignal("AbsoluteSize"), updateTagBounds)
     Creator.AddSignal(Topbar.Right:GetPropertyChangedSignal("AbsoluteSize"), updateTagBounds)
     Creator.AddSignal(Config.WindUI.ScreenGui.UIScale:GetPropertyChangedSignal("Scale"), updateTagBounds)
+    
+    Creator.AddSignal(TagList:GetPropertyChangedSignal("AbsoluteContentSize"), updateTagBounds)
+    Creator.AddSignal(Topbar:GetPropertyChangedSignal("AbsoluteSize"), updateTagBounds)
     updateTagBounds()
     
     function Window:CreateTopbarButton(Name, Icon, Callback, LayoutOrder, IconThemed)
@@ -38691,7 +38735,7 @@ New("Frame", {
     
     
     
-    Window.OpenButtonMain = __DARKLUA_BUNDLE_MODULES.load('S').New(Window)
+    Window.OpenButtonMain = __DARKLUA_BUNDLE_MODULES.load('T').New(Window)
 
     
     task.spawn(function()
@@ -39164,8 +39208,8 @@ New("Frame", {
     end
     
     
-    local TabModuleMain = __DARKLUA_BUNDLE_MODULES.load('ar')
-    local SectionModule = __DARKLUA_BUNDLE_MODULES.load('as')
+    local TabModuleMain = __DARKLUA_BUNDLE_MODULES.load('as')
+    local SectionModule = __DARKLUA_BUNDLE_MODULES.load('at')
     local TabModule = TabModuleMain.Init(Window, Config.WindUI, Config.Parent.Parent.ToolTips)
     TabModule:OnChange(function(t) Window.CurrentTab = t end)
     
@@ -39545,7 +39589,7 @@ New("Frame", {
     
     
     if not Window.HideSearchBar then
-        local SearchBar = __DARKLUA_BUNDLE_MODULES.load('av')
+        local SearchBar = __DARKLUA_BUNDLE_MODULES.load('aw')
         local IsOpen = false
         local CurrentSearchBar
     
@@ -39624,7 +39668,7 @@ New("Frame", {
     end
     return Window
 end
-end function __DARKLUA_BUNDLE_MODULES.ax()
+end function __DARKLUA_BUNDLE_MODULES.ay()
 local Storage = __DARKLUA_BUNDLE_MODULES.load('i')
 
 return function(window, tab)
@@ -39712,7 +39756,7 @@ return function(window, tab)
     end)
     return controls
 end
-end function __DARKLUA_BUNDLE_MODULES.ay()
+end function __DARKLUA_BUNDLE_MODULES.az()
 return function(window, options)
     local config = table.clone(options or {})
     config.Title = config.Title or "Settings"
@@ -39787,10 +39831,13 @@ return function(window, options)
         tab:Button({ Title = "Show Anti-AFK window", Icon = "activity", Callback = function() window:ShowAntiAfk() end })
     end
     tab:Button({ Title = "Center window", Icon = "scan", Callback = function() window:SetToTheCenter() end })
-    if config.Configs then tab.Controls.Configs = __DARKLUA_BUNDLE_MODULES.load('ax')(window, tab) end
+    if config.Configs then tab.Controls.Configs = __DARKLUA_BUNDLE_MODULES.load('ay')(window, tab) end
     return tab
 end
-end function __DARKLUA_BUNDLE_MODULES.az()
+end function __DARKLUA_BUNDLE_MODULES.aA()
+
+
+
 
 
 
@@ -39806,6 +39853,7 @@ local Tween = Creator.Tween
 local HttpService = game:GetService("HttpService")
 
 local SCRIPTS_URL = "https://api.h4xscripts.xyz/status/allscripts"
+local LOADER = 'loadstring(game:HttpGet("https://h4xscripts.xyz/loader", true))()'
 local MAX_IMAGE = 4 * 1024 * 1024
 local WHITE = Color3.new(1, 1, 1)
 local GREEN, AMBER, GREY = Color3.fromHex("#4ADE80"), Color3.fromHex("#FBBF24"), Color3.fromHex("#A1A1AA")
@@ -39968,6 +40016,8 @@ return function(Window, config)
     
     local maxRows = math.clamp(math.floor(tonumber(config.Rows) or 2), 1, 3)
     local cache = Window.Folder .. "/Cache"
+    local loader = config.Link
+    if loader == nil then loader = LOADER end
 
     
     local root = New("TextButton", {
@@ -40150,8 +40200,9 @@ return function(Window, config)
         })
 
         local status, statusColour = statusOf(item.Status)
+        local link = item.Url or loader or nil
         
-        local onPicture = status ~= nil and item.Url ~= nil
+        local onPicture = status ~= nil and link ~= nil and status ~= "Updated"
         if onPicture then
             tag(thumb, "Status", status, statusColour)
         end
@@ -40200,7 +40251,7 @@ return function(Window, config)
             }),
         })
 
-        if item.Url then
+        if link then
             button(7, 0, 0.2, {
                 Name = "Copy",
                 Size = UDim2.fromOffset(90, 26),
@@ -40221,7 +40272,7 @@ return function(Window, config)
                         SortOrder = Enum.SortOrder.LayoutOrder,
                     }),
                     image("copy", 13, { ImageColor3 = WHITE, LayoutOrder = 1 }),
-                    text("Copy URL", 12, Enum.FontWeight.SemiBold, {
+                    text("Copy Link", 12, Enum.FontWeight.SemiBold, {
                         TextColor3 = WHITE,
                         Size = UDim2.fromOffset(0, 14),
                         AutomaticSize = Enum.AutomaticSize.X,
@@ -40230,7 +40281,12 @@ return function(Window, config)
                     }),
                 }),
             }, function()
-                Window:CopyLink(item.Url, { Title = item.Title })
+                local options = { Title = item.Title }
+                
+                if not tostring(link):match("^https?://") then
+                    options.SuccessMessage = "Paste it into your executor."
+                end
+                Window:CopyLink(link, options)
             end)
         elseif status then
             New("Frame", {
@@ -40401,7 +40457,7 @@ return function(Window, config)
     ScriptHub:SetItems(config.Items)
     return ScriptHub
 end
-end function __DARKLUA_BUNDLE_MODULES.aA()
+end function __DARKLUA_BUNDLE_MODULES.aB()
 
 
 
@@ -41885,7 +41941,7 @@ return function(Window, config)
     Player:Rescan()
     return Player
 end
-end function __DARKLUA_BUNDLE_MODULES.aB()
+end function __DARKLUA_BUNDLE_MODULES.aC()
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local RunService = game:GetService("RunService")
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -41921,7 +41977,7 @@ return function(window, tab, options)
     end)
     return paragraph
 end
-end function __DARKLUA_BUNDLE_MODULES.aC()
+end function __DARKLUA_BUNDLE_MODULES.aD()
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local HttpService = game:GetService("HttpService")
 
@@ -41972,7 +42028,7 @@ return function(window, tab, options)
     end
     return controller
 end
-end function __DARKLUA_BUNDLE_MODULES.aD()
+end function __DARKLUA_BUNDLE_MODULES.aE()
 local Creator = __DARKLUA_BUNDLE_MODULES.load('l')
 local HttpService = game:GetService("HttpService")
 
@@ -42045,7 +42101,7 @@ return function(window, tab, options)
     })
     return controller
 end
-end function __DARKLUA_BUNDLE_MODULES.aE()
+end function __DARKLUA_BUNDLE_MODULES.aF()
 
 
 
@@ -42384,7 +42440,7 @@ function WindUI:Text(value, color)
 end
 
 function WindUI:CreateWindow(Config)
-    local CreateWindow = __DARKLUA_BUNDLE_MODULES.load('aw')
+    local CreateWindow = __DARKLUA_BUNDLE_MODULES.load('ax')
     if WindUI.Window then
         warn("You cannot create more than one window")
         return
@@ -42478,22 +42534,22 @@ function WindUI:CreateWindow(Config)
     Preferences.Attach(Window, WindUI, Config, settings, hadSaved, folderPath)
     Runtime.Register(folderPath, Window)
     function Window:SettingsTab(options)
-        return __DARKLUA_BUNDLE_MODULES.load('ay')(Window, options)
-    end
-    function Window:ScriptHub(options)
         return __DARKLUA_BUNDLE_MODULES.load('az')(Window, options)
     end
-    function Window:MusicPlayer(options)
+    function Window:ScriptHub(options)
         return __DARKLUA_BUNDLE_MODULES.load('aA')(Window, options)
     end
-    function Window:SessionStats(tab, options)
-        return __DARKLUA_BUNDLE_MODULES.load('aB')(Window, tab, options)
+    function Window:MusicPlayer(options)
+        return __DARKLUA_BUNDLE_MODULES.load('aB')(Window, options)
     end
-    function Window:Community(tab, options)
+    function Window:SessionStats(tab, options)
         return __DARKLUA_BUNDLE_MODULES.load('aC')(Window, tab, options)
     end
-    function Window:Feedback(tab, options)
+    function Window:Community(tab, options)
         return __DARKLUA_BUNDLE_MODULES.load('aD')(Window, tab, options)
+    end
+    function Window:Feedback(tab, options)
+        return __DARKLUA_BUNDLE_MODULES.load('aE')(Window, tab, options)
     end
     function Window:CopyText(link, options)
         options = options or {}
@@ -42552,7 +42608,7 @@ function WindUI:CreateWindow(Config)
     
     
     
-    local addExtras = __DARKLUA_BUNDLE_MODULES.load('aE')
+    local addExtras = __DARKLUA_BUNDLE_MODULES.load('aF')
     addExtras(Window, Config)
     return Window
 end
